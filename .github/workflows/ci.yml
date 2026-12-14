@@ -1,0 +1,25 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run check:contract
+      - run: npm test
+      - run: npm run build
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.13.15
+      - run: uv venv --python 3.11.18 .venv
+      - run: uv export --project ai --locked --no-header --no-emit-project --format requirements-txt --python .venv/bin/python | diff - ai/requirements.lock.txt
+      - run: uv pip sync --python .venv/bin/python --require-hashes ai/requirements.lock.txt
+      - run: PYTHONPATH=ai/src .venv/bin/python -m unittest discover -s ai/tests
+      - run: .venv/bin/python -m unittest discover -s scripts

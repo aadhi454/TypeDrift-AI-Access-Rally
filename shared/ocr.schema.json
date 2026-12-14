@@ -1,0 +1,312 @@
+{
+  "type": "object",
+  "required": [
+    "version",
+    "requestId",
+    "source",
+    "status",
+    "image",
+    "regions",
+    "text",
+    "metrics",
+    "error"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "source": {
+      "enum": [
+        "openvino",
+        "curated",
+        "mock"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "no_text",
+        "error"
+      ]
+    },
+    "image": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "box",
+          "text",
+          "detectionScore"
+        ],
+        "properties": {
+          "box": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "text": {
+            "type": "string"
+          },
+          "detectionScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "text": {
+      "type": "string"
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "device",
+            "models",
+            "detectionMs",
+            "recognitionMs",
+            "totalMs"
+          ],
+          "properties": {
+            "device": {
+              "type": "string"
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "detectionMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "recognitionMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "totalMs": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "BAD_IMAGE",
+                "TOO_LARGE",
+                "BUSY",
+                "TIMEOUT",
+                "MODEL_UNAVAILABLE",
+                "UNSUPPORTED",
+                "INTERNAL"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "text": {
+            "pattern": "[^ \\t\\r\\n\\f\\u000b]"
+          },
+          "regions": {
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "pattern": "[^ \\t\\r\\n\\f\\u000b]"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "error",
+              "no_text"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "text": {
+            "const": ""
+          },
+          "regions": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "error"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "no_text"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "enum": [
+              "curated",
+              "mock"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "openvino"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_text"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

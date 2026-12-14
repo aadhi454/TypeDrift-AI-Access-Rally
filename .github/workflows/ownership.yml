@@ -1,0 +1,22 @@
+name: Ownership
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Check committed paths with the trusted checker
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ROLE: ${{ fromJSON(vars.OWNERSHIP_ROLES)[github.event.pull_request.user.login] }}
+        run: |
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          python3 -I scripts/check_ownership.py "$ROLE" "$BASE_SHA" --head "$HEAD_SHA"
