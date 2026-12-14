@@ -135,3 +135,38 @@ that export. The installed runtime uses Python 3.11.18, OpenVINO 2025.4.0,
 NumPy 2.2.6 and Pillow 12.2.0. Each model-specific upstream manifest names the
 OMZ license; preserve license text and applicable attribution when preparing
 distribution. Team review of bundled resources remains pending.
+
+## A2 held-out benchmark
+
+After the installation and model verification above, run from the repository
+root. Reinstall the reviewed AI package when updating an existing installation.
+
+Linux (create ai/tmp first): `.venv/bin/python ai/benchmark.py ai/models/downloads --output ai/tmp/benchmark.json`
+
+Omen PowerShell, after the Omen setup and evidence-directory step above:
+
+```powershell
+& $py ai/benchmark.py ai/models/downloads --output ai/tmp/evidence/benchmark-windows.json
+Get-Content ai/tmp/evidence/benchmark-windows.json -Raw | ConvertFrom-Json | Select-Object cpu,os,device,measuredScans,accuracy,cer,latency
+```
+
+The fixed corpus uses 12 previously unseen signs, 38–64 pixel lettering,
+several foreground intensities and 0–1.2 pixel Gaussian blur. The harness
+renders them in memory with Pillow's bundled font. Only image bytes and a
+UUID reach scan(). Two separate development-sign warm-ups precede two serial
+passes over the same corpus. Timing excludes generation, scoring and compilation.
+Median and nearest-rank p95 are reported for native stages and total, with a
+separate wall-clock measurement for every call. Native timings require returned
+metrics. Accuracy includes every call. CER sums Levenshtein edits over the sum of
+reference lengths, including internal spaces, after lowercasing, trimming and
+collapsing whitespace. Empty outputs count as full deletions.
+
+On the Intel i5-6200U Linux CPU with OpenVINO 2025.4.0, 16/24 scans matched
+exactly (8/12 unique signs). CER was 48/216 or 22.22%. Both passes missed words
+in SCHOOL ZONE, HILL 303 and BUS STOP 9. ROOM 111 returned no_text twice.
+There were zero structured errors. Native median/p95 milliseconds were
+213.13/247.80 total, 178.66/207.58 detection and 34.52/41.15 recognition.
+The two runs per image measure repeatability; they do not increase corpus
+diversity. This single-font synthetic corpus does not establish camera-photo
+accuracy. The Linux report contains per-scan text, metrics and model hashes.
+Windows hardware measurements remain pending. [Linux report](benchmark-linux.json)

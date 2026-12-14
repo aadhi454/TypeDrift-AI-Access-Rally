@@ -52,6 +52,13 @@ class InputTests(unittest.TestCase):
             if mode == "RGBA":
                 self.assertEqual(image.getpixel((0, 0)), (255, 255, 255))
 
+    def test_16bit_png_preserves_contrast_and_transparency(self):
+        stream = BytesIO()
+        samples = np.array([[0, 16384, 32768, 65535]], dtype=np.uint16)
+        Image.fromarray(samples).save(stream, "PNG", transparency=16384)
+        image = decode_image(stream.getvalue())
+        self.assertEqual(list(image.convert("L").get_flattened_data()), [0, 255, 128, 255])
+
     def test_error_responses(self):
         with tempfile.TemporaryDirectory() as directory:
             engine = OcrEngine(directory)

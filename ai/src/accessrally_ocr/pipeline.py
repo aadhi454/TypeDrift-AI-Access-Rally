@@ -34,6 +34,14 @@ def decode_image(data):
             probe.verify()
         with Image.open(BytesIO(data)) as image:
             oriented = ImageOps.exif_transpose(image)
+            if oriented.mode.startswith("I;16"):
+                # Pillow's RGB conversion clips 16-bit intensities above 255.
+                samples = np.asarray(oriented)
+                gray = (samples >> 8).astype(np.uint8)
+                transparent = oriented.info.get("transparency")
+                if transparent is not None:
+                    gray[samples == transparent] = 255
+                return Image.fromarray(gray).convert("RGB")
             if oriented.has_transparency_data:
                 rgba = oriented.convert("RGBA")
                 rgb = Image.new("RGB", rgba.size, "white")
