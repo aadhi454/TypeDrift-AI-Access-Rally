@@ -1,0 +1,500 @@
+{
+  "corpus": "a3",
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "os": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+  "openvino": "2025.4.0-20398-7a975177ff4-releases/2025/4",
+  "device": "CPU",
+  "sha256": {
+    "horizontal-text-detection-0001.xml": "a8188ad35c4256f4f14e7d6157c12e9eedfd3a16d6cd4596b0705a2fe4e8d393",
+    "horizontal-text-detection-0001.bin": "cb6acd975ce014690f7934cf8ce78448231c99d4296e855a5160c6a7650aba4f",
+    "text-recognition-0014.xml": "0b6f67d93e36269f49c84746ee78f34a0624074cfed08b95f0b401fb91b713e3",
+    "text-recognition-0014.bin": "3526e4bd2b878ac7baa975d3d672d45497de89befd4cd1c81acf64e7d3f5aa66"
+  },
+  "signs": 12,
+  "warmupScans": 2,
+  "measuredScans": 24,
+  "exact": 20,
+  "accuracy": 0.8333333333333334,
+  "edits": 14,
+  "referenceChars": 212,
+  "cer": 0.0660377358490566,
+  "mismatches": 4,
+  "noText": 0,
+  "errors": 0,
+  "latency": {
+    "totalMs": {
+      "median": 216.0542470001019,
+      "p95": 272.8156499997567
+    },
+    "detectionMs": {
+      "median": 177.40406000029907,
+      "p95": 222.09447299974272
+    },
+    "recognitionMs": {
+      "median": 37.541279499237135,
+      "p95": 46.78767999939737
+    },
+    "wallMs": {
+      "median": 216.07791999940673,
+      "p95": 272.8532979999727
+    }
+  },
+  "scans": [
+    {
+      "repeat": 1,
+      "reference": "port 07",
+      "actual": "port 07",
+      "status": "ok",
+      "error": null,
+      "wallMs": 216.1012769993249,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 176.3134880002326,
+        "recognitionMs": 37.07653799938271,
+        "totalMs": 216.07811600006244
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "yellow path",
+      "actual": "yellow path",
+      "status": "ok",
+      "error": null,
+      "wallMs": 222.91121099988231,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 181.72866600070847,
+        "recognitionMs": 38.262427999143256,
+        "totalMs": 222.8774240011262
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "wait here",
+      "actual": "wait here",
+      "status": "ok",
+      "error": null,
+      "wallMs": 203.25694100029068,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 167.54912699980196,
+        "recognitionMs": 31.810020000193617,
+        "totalMs": 203.23452999946312
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "zone 66",
+      "actual": "zone 66",
+      "status": "ok",
+      "error": null,
+      "wallMs": 197.66954299848294,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 162.64070900069783,
+        "recognitionMs": 32.16216800137772,
+        "totalMs": 197.6481120000244
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "main street",
+      "actual": "main street",
+      "status": "ok",
+      "error": null,
+      "wallMs": 214.4098219996522,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 174.9546039991401,
+        "recognitionMs": 36.748366999745485,
+        "totalMs": 214.38745300110895
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "block 404",
+      "actual": "block 404",
+      "status": "ok",
+      "error": null,
+      "wallMs": 216.05456299948855,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 178.49463200036553,
+        "recognitionMs": 33.81047799848602,
+        "totalMs": 216.03037800014135
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "car park 2",
+      "actual": "car park",
+      "status": "ok",
+      "error": null,
+      "wallMs": 201.48938999955135,
+      "edits": 2,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 165.52689699892653,
+        "recognitionMs": 32.72638999987976,
+        "totalMs": 201.46099099838466
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "mill road",
+      "actual": "road",
+      "status": "ok",
+      "error": null,
+      "wallMs": 203.2414980003523,
+      "edits": 5,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 182.02574200040544,
+        "recognitionMs": 18.233005999718443,
+        "totalMs": 203.2207299998845
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "limit 35",
+      "actual": "limit 35",
+      "status": "ok",
+      "error": null,
+      "wallMs": 215.50910099904286,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 174.69022600016615,
+        "recognitionMs": 38.00602099909156,
+        "totalMs": 215.4834690009011
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "east wing",
+      "actual": "east wing",
+      "status": "ok",
+      "error": null,
+      "wallMs": 239.40224299985857,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 199.66386600026453,
+        "recognitionMs": 36.36441699927673,
+        "totalMs": 239.38135100070213
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "unit 222",
+      "actual": "unit 222",
+      "status": "ok",
+      "error": null,
+      "wallMs": 234.78560600051424,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 188.04887300029804,
+        "recognitionMs": 43.9084030003869,
+        "totalMs": 234.75370800042583
+      }
+    },
+    {
+      "repeat": 1,
+      "reference": "floor 81",
+      "actual": "floor 81",
+      "status": "ok",
+      "error": null,
+      "wallMs": 314.6492510004464,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 255.19578700004786,
+        "recognitionMs": 55.57971900088887,
+        "totalMs": 314.62199599991436
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "port 07",
+      "actual": "port 07",
+      "status": "ok",
+      "error": null,
+      "wallMs": 237.82981199838105,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 191.59082999976818,
+        "recognitionMs": 42.774874998940504,
+        "totalMs": 237.78300500089244
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "yellow path",
+      "actual": "yellow path",
+      "status": "ok",
+      "error": null,
+      "wallMs": 257.1649960009381,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 206.12181499927829,
+        "recognitionMs": 46.74477700064017,
+        "totalMs": 257.14257300023746
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "wait here",
+      "actual": "wait here",
+      "status": "ok",
+      "error": null,
+      "wallMs": 231.06474800079013,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 187.21988200013584,
+        "recognitionMs": 40.47244699904695,
+        "totalMs": 231.0157199990499
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "zone 66",
+      "actual": "zone 66",
+      "status": "ok",
+      "error": null,
+      "wallMs": 265.3010060002998,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 215.77720400091494,
+        "recognitionMs": 46.16953700133308,
+        "totalMs": 265.27074399928097
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "main street",
+      "actual": "main street",
+      "status": "ok",
+      "error": null,
+      "wallMs": 272.8532979999727,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 222.09447299974272,
+        "recognitionMs": 46.78767999939737,
+        "totalMs": 272.8156499997567
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "block 404",
+      "actual": "block 404",
+      "status": "ok",
+      "error": null,
+      "wallMs": 220.20697399966593,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 183.72168499990948,
+        "recognitionMs": 32.80251199976192,
+        "totalMs": 220.18282399949385
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "car park 2",
+      "actual": "car park",
+      "status": "ok",
+      "error": null,
+      "wallMs": 206.0229189992242,
+      "edits": 2,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 165.85986599966418,
+        "recognitionMs": 36.47288799948001,
+        "totalMs": 205.98966799843765
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "mill road",
+      "actual": "road",
+      "status": "ok",
+      "error": null,
+      "wallMs": 198.55384699985734,
+      "edits": 5,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 175.96638900067774,
+        "recognitionMs": 18.766502998914802,
+        "totalMs": 198.52771400110214
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "limit 35",
+      "actual": "limit 35",
+      "status": "ok",
+      "error": null,
+      "wallMs": 201.81167900045693,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 166.4012540004478,
+        "recognitionMs": 31.77915600099368,
+        "totalMs": 201.7765500004316
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "east wing",
+      "actual": "east wing",
+      "status": "ok",
+      "error": null,
+      "wallMs": 218.31305799969414,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 173.4635579996393,
+        "recognitionMs": 42.1370410003874,
+        "totalMs": 218.28681899933144
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "unit 222",
+      "actual": "unit 222",
+      "status": "ok",
+      "error": null,
+      "wallMs": 214.5347320001747,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 173.14539099970716,
+        "recognitionMs": 38.65313400092418,
+        "totalMs": 214.51397800046834
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": "floor 81",
+      "actual": "floor 81",
+      "status": "ok",
+      "error": null,
+      "wallMs": 212.85680099936144,
+      "edits": 0,
+      "metrics": {
+        "device": "CPU",
+        "models": [
+          "horizontal-text-detection-0001",
+          "text-recognition-0014"
+        ],
+        "detectionMs": 170.6699779988412,
+        "recognitionMs": 38.8473620005243,
+        "totalMs": 212.8295230013464
+      }
+    }
+  ]
+}
