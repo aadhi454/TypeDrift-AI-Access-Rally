@@ -1,4 +1,5 @@
 import {isScanResult} from '../../shared/contract'
+import raceStyles from './rally.css?inline'
 import type {Checkpoint, GameDeps, RaceSummary, Settings} from '../../shared/types'
 import {
   ActiveClock,
@@ -15,6 +16,8 @@ import {
   createRaceMechanics,
   emptyTypingProgress,
   isNitroActive,
+  NITRO_STREAK_LENGTH,
+  NITRO_DURATION_MS,
   isCurrentRequest,
   isUnknownRealityScan,
   normalizeReference,
@@ -26,7 +29,7 @@ import {
   DRIFT_DURATION_MS,
   setRouteChoice,
 } from './race'
-import {createGameScene, type GameScene} from './scene'
+import {createGameScene, simulatedSpeed, type GameScene} from './scene'
 
 type GameView = 'briefing' | 'loading' | 'ready' | 'racing' | 'paused' | 'error' | 'result' | 'exited'
 
@@ -125,7 +128,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }, 0)
   const missionIds = deps.missions.map(mission => mission.id)
   const style = element('style')
-  style.textContent = styles
+  style.textContent = styles + raceStyles
   const app = element('section', 'td-game')
   app.dataset.contrast = String(deps.settings.highContrast)
   app.setAttribute('aria-label', 'TypeDrift recovery rally')
@@ -168,7 +171,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let stalledUntil = 0
   let driftUntil = 0
   let restoredCheckpoints = 0
-  let restorationPending = false
+  const power = () => restoredCheckpoints / Math.max(1,deps.missions.length)
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = () => settings.reducedMotion || motionPreference.matches
   let hasUnscoredScan = false
   let unknownScan = false
   let destroyed = false
@@ -220,6 +225,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const now = performance.now()
     const score = refreshScore(now)
     const nitroActive = isNitroActive(mechanics, now)
+    const meter = content.querySelector<HTMLElement>('.td-game__charge')
+    if (meter) {
+      const level = nitroActive ? (mechanics.nitroUntil-now)/NITRO_DURATION_MS
+        : mechanics.nitroReady ? 1 : mechanics.cleanStreak/NITRO_STREAK_LENGTH
+      meter.style.setProperty('--charge', Math.min(1,level)*100+'%')
+      meter.dataset.active = String(nitroActive)
+    }
     const progress = content.querySelector<HTMLElement>('.td-game__progress')
     const fill = content.querySelector<HTMLElement>('.td-game__progress span')
     if (fill) fill.style.width = `${playerProgress() * 100}%`
@@ -227,9 +239,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const values = content.querySelectorAll<HTMLElement>('[data-stat]')
     values.forEach(node => {
       if (node.dataset.stat === 'clock') node.textContent = settings.untimed ? 'Practice' : timeLabel(activeMs())
-      if (node.dataset.stat === 'speed') node.textContent = String(Math.round(55 + score.wpm * 2 + (nitroActive ? 90 : 0)))
+      if (node.dataset.stat === 'speed') node.textContent = String(Math.round(simulatedSpeed(score.wpm, nitroActive, now < stalledUntil)))
       if (node.dataset.stat === 'accuracy') node.textContent = `${score.accuracy}%`
       if (node.dataset.stat === 'rank') node.textContent = `${ordinal(score.rank)} / 5`
+      if (node.dataset.stat === 'progress') node.textContent = Math.round(playerProgress()*100)+'%'
       if (node.dataset.stat === 'errors') node.textContent = String(errors)
       if (node.dataset.stat === 'render') node.textContent = node.textContent || '…'
       if (node.dataset.stat === 'bonus') node.textContent = String(mechanics.bonusPoints)
@@ -244,12 +257,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     })
     const status = content.querySelector<HTMLElement>('[data-mechanics]')
     if (status) {
-      const nitro = nitroActive ? 'Nitro boost active' : mechanics.nitroReady ? 'Nitro charged · next word boosts' : `Nitro ${Math.min(mechanics.cleanStreak, 10)}/10 clean characters`
+      const nitro = nitroActive ? 'Nitro boost active' : mechanics.nitroReady ? 'Nitro charged · next word boosts' : `Nitro ${Math.min(mechanics.cleanStreak, NITRO_STREAK_LENGTH)}/${NITRO_STREAK_LENGTH} clean characters`
       const drift = mechanics.driftWord
         ? mechanics.driftComplete ? 'Drift word verified' : `Marked drift word · word ${mechanics.driftWord.index + 1}`
-        : 'No drift marker'
-      const route = checkpoint?.mission.cue === 'junction' ? `${mechanics.routeChoice.toUpperCase()} route` : 'No junction'
-      status.textContent = `${nitro} · ${drift} · ${route} · Bonus ${mechanics.bonusPoints}`
+        : ''
+      const route = checkpoint?.mission.cue === 'junction' ? `${mechanics.routeChoice.toUpperCase()} route` : ''
+      status.textContent = [nitro,drift,route].filter(Boolean).join(' \u00b7 ')
     }
     const recovery = content.querySelector<HTMLElement>('[data-recovery]')
     if (recovery && now >= stalledUntil) recovery.hidden = true
@@ -287,14 +300,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       row.append(track, element('small', '', `${Math.round((latestBotProgress[index] ?? 0) * 100)}%`))
       list.append(row)
     })
-    panel.append(element('h3', '', 'Rival grid'))
+
     panel.append(list)
   }
-  const addStats = (panel: HTMLElement) => {
+  const addStats = (panel: HTMLElement, hud: HTMLElement) => {
     const stats = element('div', 'td-game__stats')
     for (const [key, label, value] of [
       ['clock', settings.untimed ? 'Practice' : 'Active time', settings.untimed ? 'Practice' : timeLabel(activeMs())],
-      ['speed', 'Speed · sim km/h', String(Math.round(55 + lastScore.wpm * 2))],
+      ['speed', 'km/h', String(Math.round(55 + lastScore.wpm * 2))],
       ['accuracy', 'Accuracy', `${lastScore.accuracy}%`],
       ['rank', 'Position', `${ordinal(lastScore.rank)} / 5`],
       ['errors', 'Errors', String(errors)],
@@ -306,51 +319,57 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const valueNode = stat.querySelector('strong')!
       valueNode.dataset.stat = key
       stat.append(element('span', '', label))
-      stats.append(stat)
+      stat.dataset.dial = key
+      if (['clock','rank','speed'].includes(key)) hud.append(stat)
+      else stats.append(stat)
     }
     panel.append(stats)
   }
   const buildRaceLayout = (paused = false) => {
     const layout = element('div', 'td-game__layout')
-    disposeScene()
-    sceneHost = element('div', 'td-game__scene-wrap')
-    sceneHost.setAttribute('role', 'img')
-    sceneHost.setAttribute('aria-label', 'Three dimensional race track with your car and four labeled bots')
-    scene = createGameScene(sceneHost, profiles, restoredCheckpoints, restorationPending && !settings.reducedMotion)
-    restorationPending = false
+    const track = element('div','td-game__track')
+    if (!sceneHost) return
+    const hud = element('div','td-game__hud')
+    const city = element('div','td-game__city', `City online · ${Math.round(power()*100)}%`)
+    const charge = element('div','td-game__charge','Nitro')
+    hud.append(city,charge)
+    track.append(sceneHost,hud)
     scene?.setRouteChoice(checkpoint?.mission.cue === 'junction' && mechanics.routeChosen ? mechanics.routeChoice : null)
     const panel = element('section', 'td-game__panel')
     panel.setAttribute('aria-labelledby', 'td-checkpoint-title')
     if (checkpoint) {
-      panel.append(element('div', 'td-game__eyebrow', `Checkpoint ${missionIndex + 1} of ${deps.missions.length}`))
+      panel.append(element('div', 'td-game__eyebrow', `Checkpoint ${missionIndex + 1} of ${deps.missions.length}  /  ${checkpoint.mission.cue}`))
       const title = element('h2', '', checkpoint.mission.title)
       title.id = 'td-checkpoint-title'
       panel.append(title)
-      panel.append(element('span', 'td-game__tag', checkpoint.mission.cue))
       appendSourceAndOcr(panel, checkpoint)
     }
     panel.append(element('h3', '', 'Restore the source'))
-    panel.append(element('p', '', 'Type the text you can verify from the source image. The OCR output stays visible as a comparison aid.'))
+
     const progress = element('div', 'td-game__progress')
     progress.setAttribute('role', 'progressbar')
     progress.setAttribute('aria-label', 'Race completion')
     progress.setAttribute('aria-valuemin', '0')
     progress.setAttribute('aria-valuemax', '100')
     progress.append(element('span'))
-    panel.append(progress)
+    const completion = element('div','td-game__completion')
+    const percent = element('strong')
+    percent.dataset.stat='progress'
+    completion.append('Race',progress,percent)
+    track.append(completion)
     const input = element('input', 'td-game__input')
     input.type = 'text'
     input.autocomplete = 'off'
     input.autocapitalize = 'off'
     input.spellcheck = false
     input.value = typing.typed
-    input.readOnly = !checkpoint || target.length === 0
+    input.readOnly = paused || !checkpoint || target.length === 0
     input.setAttribute('aria-label', 'Type the text restored from the source image')
     input.placeholder = target.length === 0 ? 'No text reference for this checkpoint' : 'Type the source text…'
     panel.append(input)
     const notice = element('div', 'td-game__notice', paused
       ? 'Paused. The race clock is stopped.'
-      : target.length === 0 ? 'No text is expected. Confirm the empty OCR checkpoint to continue.' : 'Correct characters advance the race. Use Backspace to revise accepted characters.')
+      : target.length === 0 ? 'No text is expected. Confirm the empty OCR checkpoint to continue.' : 'Backspace to revise · Esc to pause')
     notice.dataset.notice = ''
     notice.setAttribute('role', 'status')
     panel.append(notice)
@@ -358,15 +377,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     mechanicStatus.dataset.mechanics = ''
     mechanicStatus.setAttribute('aria-label', 'Race mechanics status')
     panel.append(mechanicStatus)
-    const recovery = element('div', 'td-game__recovery', 'Engine stall: pause briefly, then continue typing. Your accepted text is preserved.')
+    const recovery = element('div', 'td-game__recovery', 'Keep typing. Accepted text is safe.')
     recovery.dataset.recovery = ''
     recovery.setAttribute('role', 'status')
     recovery.hidden = performance.now() >= stalledUntil
     panel.append(recovery)
-    if (checkpoint?.mission.cue === 'junction') panel.append(element('p', '', `${mechanics.routeChoice.toUpperCase()} route selected. Route affects presentation and bonus only.`))
-    if (mechanics.driftWord) panel.append(element('p', '', `Drift marker: word ${mechanics.driftWord.index + 1}. Complete it accurately for a bonus; this does not change the required text.`))
-    addStats(panel)
-    addBotRows(panel)
+
+    addStats(panel,hud)
+    addBotRows(track)
     const actions = element('div', 'td-game__actions')
     if (paused) {
       const resume = button('Resume race')
@@ -388,8 +406,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     exit.addEventListener('click', exitGame)
     actions.append(exit)
     panel.append(actions)
-    layout.append(sceneHost, panel)
+    layout.append(track, panel)
     content.replaceChildren(layout)
+    scene?.render()
     updateRaceHud()
     if (paused) actions.querySelector<HTMLButtonElement>('button')?.focus()
     if (!paused && view === 'racing') window.requestAnimationFrame(() => input.focus())
@@ -419,11 +438,16 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('aria-labelledby', 'td-briefing-heading')
+    sceneHost = element('div','td-game__scene-wrap')
+    sceneHost.setAttribute('aria-label','Your cyan sports car and four labelled rivals on the city circuit')
+    sceneHost.setAttribute('role','img')
+    scene = createGameScene(sceneHost,profiles)
+    card.append(sceneHost)
     const title = element('h2', '', 'Line up for the rally')
     title.id = 'td-briefing-heading'
     card.append(title)
     card.append(element('p', '', `${deps.missions.length} checkpoint${deps.missions.length === 1 ? ' is' : 's are'} ready. Read each source image and its raw OCR output, then restore only text you can verify.`))
-    card.append(element('p', '', 'Build a clean-character streak for Nitro, recover from brief engine stalls, and take marked drift and route bonuses. Four deterministic BOT rivals share the track. Race time pauses during checkpoint loading, manual pause, and tab hiding.'))
+    card.append(element('p', '', 'Drive the cyan car against four rivals. Type 10 clean characters to charge nitro. Finish marked words and routes for bonus points. Loading, pausing or hiding this tab stops the clock.'))
     const actions = element('div', 'td-game__actions')
     const start = button('Load first checkpoint')
     start.disabled = deps.missions.length === 0
@@ -436,7 +460,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const renderLoading = (message: string) => {
     view = 'loading'
-    disposeScene()
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('role', 'status')
@@ -458,7 +481,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const renderReady = () => {
     view = 'ready'
-    disposeScene()
     content.replaceChildren()
     if (!checkpoint) return
     const card = element('section', 'td-game__panel')
@@ -507,7 +529,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const renderError = (message: string) => {
     view = 'error'
-    disposeScene()
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('role', 'alert')
@@ -528,7 +549,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const renderResult = () => {
     view = 'result'
-    disposeScene()
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('aria-labelledby', 'td-result-heading')
@@ -544,7 +564,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const stats = element('div', 'td-game__stats')
     for (const [value, label] of [
       [hasUnscoredScan ? 'Unscored' : ordinal(score.rank) + ' / 5', 'Final position'],
-      [String(Math.round(55 + score.wpm * 2)), 'Final speed · sim km/h'],
+      [String(Math.round(simulatedSpeed(score.wpm, false, false))), 'Final speed · sim km/h'],
       [`${score.accuracy}%`, 'Accuracy'],
       [String(errors), 'Errors'],
       [String(corrections), 'Corrections'],
@@ -556,6 +576,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const stat = element('div', 'td-game__stat')
       stat.append(element('strong', '', value), element('span', '', label))
       stats.append(stat)
+    }
+    if (sceneHost && scene && restoredCheckpoints) {
+      scene.setRouteChoice(null)
+      scene.restoreCity(power(),false)
+      card.append(sceneHost)
     }
     card.append(stats)
     const actions = element('div', 'td-game__actions')
@@ -572,6 +597,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     clock.pause(performance.now())
     const score = refreshScore()
     renderResult()
+    scene?.render()
     const summary: RaceSummary = {
       version: 1,
       mode: deps.mode,
@@ -702,9 +728,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     verifiedText.push(target)
     verifiedCharCount += target.length
     restoredCheckpoints++
-    restorationPending = true
+
     if (checkpoint.mission.cue === 'junction') mechanics = completeRouteChoice(mechanics)
-    if (scene) scene.restoreCity()
+    scene?.restoreCity(power(), !reduced())
     clock.pause(performance.now())
     if (missionIndex + 1 >= deps.missions.length) {
       finishRace()
@@ -729,7 +755,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!driftWasComplete && mechanics.driftComplete && mechanics.perfectDrifts > 0) driftUntil = now + DRIFT_DURATION_MS
     const input = content.querySelector<HTMLInputElement>('.td-game__input')
     if (input) input.value = typing.typed
-    if (typing.errors > previous.errors) setNotice(`Engine stall. Error ${errors}; recovery is brief and typing remains available. The clean-character streak reset.`)
+    if (typing.errors > previous.errors) setNotice(`Engine stall · Error ${errors} · Streak reset`)
     else if (typing.corrections > previous.corrections) setNotice('Last accepted character removed. Retype it to continue.')
     else setNotice('Character accepted.')
     const recovery = content.querySelector<HTMLElement>('[data-recovery]')
@@ -760,10 +786,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const frameInterval = lastActiveFrameTime === null ? 0 : time - lastActiveFrameTime
       lastActiveFrameTime = time
       const score = refreshScore(time)
-      const speed = Math.min(240, 55 + score.wpm * 2)
-      const renderMs = scene?.frame(time, !settings.reducedMotion, speed, latestBotProgress, {
-        nitro: isNitroActive(mechanics, time),
-        stalled: time < stalledUntil,
+      const nitro = isNitroActive(mechanics, time)
+      const stalled = time < stalledUntil
+      const speed = simulatedSpeed(score.wpm, nitro, stalled)
+      const renderMs = scene?.frame(time, !reduced(), speed, latestBotProgress, {
+        progress: playerProgress(),
+        nitro,
+        stalled,
         drifting: !settings.reducedMotion && time < driftUntil,
       })
       if (renderMs !== undefined) {

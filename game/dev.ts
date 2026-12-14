@@ -66,9 +66,10 @@ const slowProvider = new URLSearchParams(window.location.search).has('slow')
 let failedSecondRequest = false
 let game: ReturnType<typeof mountGame> | null = null
 let diagnosticsTimer = 0
+const accessible = new URLSearchParams(window.location.search).has('accessible')
 const deps: GameDeps = {
   mode: 'mock',
-  settings: {textScale: 1, reducedMotion: false, highContrast: false, muted: true, untimed: false},
+  settings: {textScale: accessible ? 1.5 : 1, reducedMotion: accessible, highContrast: accessible, muted: true, untimed: false},
   missions: checkpointData.map(item => item.mission),
   async getCheckpoint(id, signal) {
     const index = checkpointData.findIndex(item => item.mission.id === id)
