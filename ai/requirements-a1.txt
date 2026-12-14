@@ -1,2 +1,1 @@
-# Optional A1 candidate. P0 does not install or run native inference.
-openvino==2025.4.0
+-r requirements.lock.txt
