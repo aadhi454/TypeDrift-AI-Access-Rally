@@ -1,28 +1,35 @@
 import {mountGame} from './src'
 import type {Checkpoint, GameDeps, Mission} from '../shared/types'
 
-const checkpointData: Array<{mission: Mission; rawOcr: string}> = [
+const checkpointData: Array<{mission: Mission; rawOcr: string; status: 'ok' | 'no_text'}> = [
   {mission: {
     id: 'mock-library-hours',
     title: 'Library hours notice',
     imageUrl: '',
     reference: 'LIBRARY SERVICES OPEN AT NINE',
     cue: 'normal',
-  }, rawOcr: 'LIBRARY SERVICES OPEN AT NINE'},
+  }, rawOcr: 'LIBRARY SERVICES OPEN AT NINE', status: 'ok'},
   {mission: {
     id: 'mock-reader-access',
     title: 'Reader access notice',
     imageUrl: '',
     reference: 'RESTORE ACCESS FOR EVERY READER',
     cue: 'drift',
-  }, rawOcr: ''},
+  }, rawOcr: 'RESTORE ACCESS FOR EVERY READER', status: 'ok'},
   {mission: {
     id: 'mock-safe-route',
     title: 'Accessible route advisory',
     imageUrl: '',
     reference: 'FOLLOW THE BLUE ROUTE TO SAFETY',
     cue: 'junction',
-  }, rawOcr: 'FOLLOW THE BLUE ROUTE TO SAFTY'},
+  }, rawOcr: 'FOLLOW THE BLUE ROUTE TO SAFTY', status: 'ok'},
+  {mission: {
+    id: 'mock-no-text',
+    title: 'Quiet notice board',
+    imageUrl: '',
+    reference: '',
+    cue: 'normal',
+  }, rawOcr: '', status: 'no_text'},
 ]
 
 function imageFor(text: string): string {
@@ -35,27 +42,30 @@ checkpointData.forEach(item => { item.mission.imageUrl = imageFor(item.mission.r
 
 function makeCheckpoint(index: number): Checkpoint {
   const {mission, rawOcr} = checkpointData[index]
-  const isError = !rawOcr
   return {
     mission,
     scan: {
       version: 1,
       requestId: `b1000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
       source: 'mock',
-      status: isError ? 'error' : 'ok',
+      status: checkpointData[index].status,
       image: {width: 960, height: 260},
       regions: rawOcr ? [{box: [.07, .52, .93, .76], text: rawOcr, detectionScore: .98}] : [],
       text: rawOcr,
       metrics: null,
-      error: isError ? {code: 'INTERNAL', message: 'The mock provider returned an empty OCR result for this known image.'} : null,
+      error: null,
     },
   }
 }
 
 const report = document.querySelector<HTMLElement>('#session-report')!
+const performanceReport = document.querySelector<HTMLElement>('#performance-report')!
 const root = document.querySelector<HTMLElement>('#game-root')!
 const failOnceOnSecond = new URLSearchParams(window.location.search).has('fail-once')
+const slowProvider = new URLSearchParams(window.location.search).has('slow')
 let failedSecondRequest = false
+let game: ReturnType<typeof mountGame> | null = null
+let diagnosticsTimer = 0
 const deps: GameDeps = {
   mode: 'mock',
   settings: {textScale: 1, reducedMotion: false, highContrast: false, muted: true, untimed: false},
@@ -75,18 +85,23 @@ const deps: GameDeps = {
       const timer = window.setTimeout(() => {
         signal.removeEventListener('abort', onAbort)
         resolve()
-      }, 350)
+      }, slowProvider ? 5_000 : 350)
       signal.addEventListener('abort', onAbort, {once: true})
       if (signal.aborted) onAbort()
     })
     return makeCheckpoint(index)
   },
   onFinish(summary) {
-    report.textContent = `B1 mock race complete.\\n${JSON.stringify(summary, null, 2)}`
+    report.textContent = `B2 mock race complete.\\n${JSON.stringify({summary, diagnostics: game?.getDiagnostics()}, null, 2)}`
+    window.clearInterval(diagnosticsTimer)
   },
   onExit() {
     report.textContent = 'Rally exited. Exit cleanup completed.'
+    window.clearInterval(diagnosticsTimer)
   },
 }
 
-mountGame(root, deps)
+game = mountGame(root, deps)
+diagnosticsTimer = window.setInterval(() => {
+  if (game) performanceReport.textContent = `Measured playtest frame and input response data (browser machine):\\n${JSON.stringify(game.getDiagnostics(), null, 2)}`
+}, 1_000)

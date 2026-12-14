@@ -5,11 +5,19 @@ import {
   calculateBotProgress,
   calculateRank,
   calculateScore,
+  advanceRaceMechanics,
+  completeRouteChoice,
   createBotProfiles,
   createCleanupRegistry,
   createFinishOnce,
+  createPerformanceRecorder,
+  createRaceMechanics,
   emptyTypingProgress,
+  isNitroActive,
+  isCurrentRequest,
+  isUnknownRealityScan,
   normalizeReference,
+  setRouteChoice,
 } from './race'
 
 describe('race reference normalization', () => {
@@ -49,6 +57,120 @@ describe('per-character race progress', () => {
 
   it('does not advance non-character keys', () => {
     expect(applyRaceKey(emptyTypingProgress(), 'a', 'Enter')).toEqual(emptyTypingProgress())
+  })
+})
+
+describe('B2 signature racing mechanics', () => {
+  it('charges after ten clean characters and boosts only after the following word completes', () => {
+    const target = 'abcdefghij klm'
+    let typing = emptyTypingProgress()
+    let mechanics = createRaceMechanics(target, false)
+    let now = 1_000
+    for (const key of 'abcdefghij') {
+      const next = applyRaceKey(typing, target, key)
+      mechanics = advanceRaceMechanics(mechanics, typing, next, target, now++)
+      typing = next
+    }
+    expect(mechanics.nitroReady).toBe(true)
+    expect(mechanics.nitroCount).toBe(0)
+    expect(typing.typed).toBe('abcdefghij')
+    expect(typing.typed).not.toBe(target)
+
+    const wrong = applyRaceKey(typing, target, 'x')
+    mechanics = advanceRaceMechanics(mechanics, typing, wrong, target, now++)
+    typing = wrong
+    expect(mechanics.cleanStreak).toBe(0)
+    expect(mechanics.nitroReady).toBe(true)
+
+    for (const key of ' klm') {
+      const next = applyRaceKey(typing, target, key)
+      mechanics = advanceRaceMechanics(mechanics, typing, next, target, now++)
+      typing = next
+    }
+    expect(typing.typed).toBe(target)
+    expect(mechanics.nitroCount).toBe(1)
+    expect(isNitroActive(mechanics, now)).toBe(true)
+    expect(isNitroActive(mechanics, now + 1_600)).toBe(false)
+  })
+
+  it('resets the clean-character streak on a wrong attempt', () => {
+    const target = 'abcdefghijk'
+    let typing = emptyTypingProgress()
+    let mechanics = createRaceMechanics(target, false)
+    for (const key of 'abcdefghi') {
+      const next = applyRaceKey(typing, target, key)
+      mechanics = advanceRaceMechanics(mechanics, typing, next, target, 10)
+      typing = next
+    }
+    const wrong = applyRaceKey(typing, target, 'x')
+    mechanics = advanceRaceMechanics(mechanics, typing, wrong, target, 11)
+    expect(mechanics.cleanStreak).toBe(0)
+    expect(mechanics.nitroReady).toBe(false)
+  })
+
+  it('marks one drift word and awards only a clean verified completion', () => {
+    const target = 'one two three'
+    const mechanics = createRaceMechanics(target, true)
+    expect(mechanics.driftWord).toEqual({index: 1, start: 4, end: 7})
+    let typing = emptyTypingProgress()
+    let state = mechanics
+    for (const key of 'one two') {
+      const next = applyRaceKey(typing, target, key)
+      state = advanceRaceMechanics(state, typing, next, target, 20)
+      typing = next
+    }
+    expect(typing.typed).toBe('one two')
+    expect(state.driftComplete).toBe(true)
+    expect(state.perfectDrifts).toBe(1)
+    expect(state.bonusPoints).toBe(10)
+
+    let imperfect = createRaceMechanics(target, true)
+    let partial = emptyTypingProgress()
+    for (const key of 'one x') {
+      const next = applyRaceKey(partial, target, key)
+      imperfect = advanceRaceMechanics(imperfect, partial, next, target, 30)
+      partial = next
+    }
+    for (const key of 'two') {
+      const next = applyRaceKey(partial, target, key)
+      imperfect = advanceRaceMechanics(imperfect, partial, next, target, 31)
+      partial = next
+    }
+    expect(imperfect.perfectDrifts).toBe(0)
+    expect(imperfect.bonusPoints).toBe(0)
+  })
+
+  it('keeps route choices separate from text validity and awards the selected route once', () => {
+    const target = 'safe route'
+    let mechanics = createRaceMechanics(target, false)
+    mechanics = setRouteChoice(mechanics, 'safe')
+    mechanics = setRouteChoice(mechanics, 'bold')
+    expect(mechanics.bonusPoints).toBe(0)
+    mechanics = completeRouteChoice(mechanics)
+    mechanics = completeRouteChoice(mechanics)
+    expect(mechanics.routeChoice).toBe('bold')
+    expect(mechanics.bonusPoints).toBe(15)
+
+    let typing = emptyTypingProgress()
+    for (const key of target) typing = applyRaceKey(typing, target, key)
+    expect(typing.typed).toBe(target)
+  })
+
+  it('keeps unknown native Reality Scan text out of scoring', () => {
+    expect(isUnknownRealityScan('native', {source: 'openvino', status: 'ok'}, '')).toBe(true)
+    expect(isUnknownRealityScan('native', {source: 'openvino', status: 'no_text'}, '')).toBe(false)
+    expect(isUnknownRealityScan('native', {source: 'openvino', status: 'ok'}, 'known notice')).toBe(false)
+    expect(isUnknownRealityScan('mock', {source: 'mock', status: 'ok'}, '')).toBe(false)
+  })
+
+  it('ignores aborted, superseded, and post-exit provider responses', () => {
+    const current = new AbortController()
+    const stale = new AbortController()
+    expect(isCurrentRequest(current, current, false)).toBe(true)
+    expect(isCurrentRequest(stale, current, false)).toBe(false)
+    expect(isCurrentRequest(current, current, true)).toBe(false)
+    current.abort()
+    expect(isCurrentRequest(current, current, false)).toBe(false)
   })
 })
 
@@ -94,6 +216,26 @@ describe('active race clock', () => {
     expect(clock.elapsed(9_600)).toBe(2_500)
     clock.pause(9_600)
     expect(clock.elapsed(20_000)).toBe(2_500)
+  })
+})
+
+describe('B2 playtest performance recorder', () => {
+  it('records measured render and input response times without claiming FPS', () => {
+    const recorder = createPerformanceRecorder()
+    recorder.recordFrame(4)
+    recorder.recordFrame(8)
+    recorder.recordUiResponse(2)
+    recorder.recordUiResponse(6)
+    recorder.recordFrame(Number.NaN)
+    recorder.recordUiResponse(-1)
+    expect(recorder.snapshot()).toEqual({
+      renderedFrames: 2,
+      averageFrameMs: 6,
+      maxFrameMs: 8,
+      inputEvents: 2,
+      averageUiResponseMs: 4,
+      maxUiResponseMs: 6,
+    })
   })
 })
 

@@ -1,5 +1,12 @@
 import * as THREE from 'three'
 import type {BotProfile} from './race'
+import type {RouteChoice} from './race'
+
+export interface SceneEffects {
+  nitro: boolean
+  stalled: boolean
+  drifting: boolean
+}
 
 function makeCar(color: number, accent: number): THREE.Group {
   const car = new THREE.Group()
@@ -57,12 +64,14 @@ function makeLabel(text: string, color: string): THREE.Sprite {
 }
 
 export interface GameScene {
-  frame(time: number, animate: boolean, speed: number, botProgress: number[]): number
+  frame(time: number, animate: boolean, speed: number, botProgress: number[], effects: SceneEffects): number
   render(): void
+  restoreCity(): void
+  setRouteChoice(choice: RouteChoice | null): void
   dispose(): void
 }
 
-export function createGameScene(host: HTMLElement, profiles: BotProfile[]): GameScene | null {
+export function createGameScene(host: HTMLElement, profiles: BotProfile[], restoredCheckpoints = 0, animateRestoration = false): GameScene | null {
   const canvas = document.createElement('canvas')
   canvas.className = 'td-game__scene'
   canvas.setAttribute('aria-hidden', 'true')
@@ -125,14 +134,38 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[]): Game
     dashes.push(dash)
   }
   const buildingMaterial = new THREE.MeshStandardMaterial({color: 0x1d344a, roughness: 1})
+  const darkWindowMaterial = new THREE.MeshBasicMaterial({color: 0x233347})
+  const litWindowMaterial = new THREE.MeshBasicMaterial({color: 0xffdf86})
+  const windows: THREE.Mesh[] = []
   for (const side of [-1, 1]) {
     for (let index = 0; index < 14; index++) {
       const height = 2 + (index * 7 % 5) * .55
       const building = new THREE.Mesh(new THREE.BoxGeometry(2, height, 3), buildingMaterial)
       building.position.set(side * (8.5 + index % 3), height / 2 - .12, -index * 11 - 12)
       scene.add(building)
+      for (let floor = 0; floor < Math.floor(height / .8); floor++) {
+        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(.055, .18, .34), darkWindowMaterial)
+        windowMesh.position.set(building.position.x - side * 1.02, .35 + floor * .65, building.position.z + (index % 2 ? .68 : -.68))
+        scene.add(windowMesh)
+        windows.push(windowMesh)
+      }
     }
   }
+  const restoredWindowCount = Math.ceil(windows.length * Math.min(1, restoredCheckpoints / 3))
+  windows.forEach((windowMesh, index) => { windowMesh.material = index < restoredWindowCount && !animateRestoration ? litWindowMaterial : darkWindowMaterial })
+  let restorationStarted = animateRestoration && restoredWindowCount > 0
+  let restorationStart = 0
+  if (restorationStarted) windows.forEach((windowMesh, index) => { if (index < restoredWindowCount) windowMesh.material = darkWindowMaterial })
+
+  const routeSafeMaterial = new THREE.MeshBasicMaterial({color: 0x63f1d0})
+  const routeBoldMaterial = new THREE.MeshBasicMaterial({color: 0xffa24f})
+  const routeSafe = new THREE.Mesh(new THREE.BoxGeometry(.16, .04, 18), routeSafeMaterial)
+  const routeBold = new THREE.Mesh(new THREE.BoxGeometry(.16, .04, 18), routeBoldMaterial)
+  routeSafe.position.set(-2.6, .025, -25)
+  routeBold.position.set(2.6, .025, -25)
+  routeSafe.visible = false
+  routeBold.visible = false
+  scene.add(routeSafe, routeBold)
 
   const lanePositions = [-4.15, -1.4, 1.4, 4.15]
   const botCars = profiles.map((profile, index) => {
@@ -162,33 +195,42 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[]): Game
   observer.observe(host)
   resize()
 
-  let frameCount = 0
-  let fpsWindowStart = 0
-  let measuredFps = 0
+  let routeChoice: RouteChoice | null = null
   return {
-    frame(time, animate, speed, botProgress) {
+    frame(time, animate, speed, botProgress, effects) {
+      const frameStart = performance.now()
+      if (restorationStarted) {
+        if (restorationStart === 0) restorationStart = time
+        const progress = Math.min(1, (time - restorationStart) / 850)
+        if (progress >= 1) restorationStarted = false
+        const litThrough = Math.ceil(restoredWindowCount * progress)
+        windows.forEach((windowMesh, index) => { if (index < restoredWindowCount) windowMesh.material = index < litThrough ? litWindowMaterial : darkWindowMaterial })
+      }
       if (animate) {
-        const offset = time * (.001 + speed * .00007) % 8
+        const actualSpeed = effects.stalled ? speed * .25 : effects.nitro ? speed * 1.8 : speed
+        const offset = time * (.001 + actualSpeed * .00007) % 8
         dashes.forEach((dash, index) => { dash.position.z = 10 - index * 8 + offset })
         player.position.x = Math.sin(time * .00045) * Math.min(.2, speed / 1_200)
       }
+      player.rotation.z = effects.drifting ? .24 : effects.stalled ? -.08 : 0
+      player.position.x += effects.drifting ? .12 : 0
+      playerLabel.material.color.set(effects.stalled ? 0xff8996 : effects.nitro ? 0x63f1d0 : 0xffd166)
+      routeSafe.visible = routeChoice === 'safe'
+      routeBold.visible = routeChoice === 'bold'
       botCars.forEach((bot, index) => {
         const progress = botProgress[index] ?? 0
         bot.car.position.z = -42 + progress * 38
         bot.label.position.z = bot.car.position.z
       })
       renderer.render(scene, camera)
-      frameCount++
-      if (fpsWindowStart === 0) fpsWindowStart = time
-      const duration = time - fpsWindowStart
-      if (duration >= 1000) {
-        measuredFps = Math.round(frameCount * 1000 / duration)
-        frameCount = 0
-        fpsWindowStart = time
-      }
-      return measuredFps
+      const renderMs = Math.max(0, performance.now() - frameStart)
+      return renderMs
     },
     render: () => renderer.render(scene, camera),
+    restoreCity() {
+      windows.forEach(windowMesh => { windowMesh.material = litWindowMaterial })
+    },
+    setRouteChoice(choice) { routeChoice = choice },
     dispose() {
       observer.disconnect()
       scene.traverse(object => {
@@ -200,6 +242,10 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[]): Game
           material.dispose()
         }
       })
+      darkWindowMaterial.dispose()
+      litWindowMaterial.dispose()
+      routeSafeMaterial.dispose()
+      routeBoldMaterial.dispose()
       renderer.dispose()
       canvas.remove()
       fallback.remove()
