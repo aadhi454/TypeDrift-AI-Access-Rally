@@ -1,0 +1,208 @@
+import * as THREE from 'three'
+import type {BotProfile} from './race'
+
+function makeCar(color: number, accent: number): THREE.Group {
+  const car = new THREE.Group()
+  const body = new THREE.MeshStandardMaterial({color, roughness: .62, metalness: .12})
+  const glass = new THREE.MeshStandardMaterial({color: 0x8ed9ed, roughness: .35, metalness: .18})
+  const tire = new THREE.MeshStandardMaterial({color: 0x0b111a, roughness: .95})
+  const light = new THREE.MeshBasicMaterial({color: accent})
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.5, .42, 2.45), body)
+  chassis.position.y = .45
+  car.add(chassis)
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.28, .18, .66), body)
+  hood.position.set(0, .68, .76)
+  car.add(hood)
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.02, .48, .94), glass)
+  cabin.position.set(0, .84, -.18)
+  car.add(cabin)
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.32, .13, .12), light)
+  bumper.position.set(0, .34, 1.24)
+  car.add(bumper)
+  for (const x of [-.75, .75]) {
+    for (const z of [-.77, .79]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .18, 12), tire)
+      wheel.rotation.z = Math.PI / 2
+      wheel.position.set(x, .3, z)
+      car.add(wheel)
+    }
+  }
+  return car
+}
+
+function makeLabel(text: string, color: string): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 128
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = '#07101c'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.strokeStyle = color
+    context.lineWidth = 8
+    context.strokeRect(4, 4, canvas.width - 8, canvas.height - 8)
+    context.fillStyle = '#ffffff'
+    context.font = '800 54px system-ui, sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText(text, canvas.width / 2, canvas.height / 2)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const material = new THREE.SpriteMaterial({map: texture, transparent: true, depthWrite: false})
+  const sprite = new THREE.Sprite(material)
+  sprite.scale.set(2.45, .62, 1)
+  sprite.position.y = 2.45
+  return sprite
+}
+
+export interface GameScene {
+  frame(time: number, animate: boolean, speed: number, botProgress: number[]): number
+  render(): void
+  dispose(): void
+}
+
+export function createGameScene(host: HTMLElement, profiles: BotProfile[]): GameScene | null {
+  const canvas = document.createElement('canvas')
+  canvas.className = 'td-game__scene'
+  canvas.setAttribute('aria-hidden', 'true')
+  canvas.tabIndex = -1
+  host.append(canvas)
+  const fallback = document.createElement('p')
+  fallback.className = 'td-game__scene-fallback'
+  fallback.textContent = '3D track unavailable. Keyboard play remains available.'
+  fallback.hidden = true
+  host.append(fallback)
+
+  let renderer: THREE.WebGLRenderer
+  try {
+    renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'})
+  } catch {
+    canvas.hidden = true
+    fallback.hidden = false
+    return null
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+  renderer.setClearColor(0x08111f, 1)
+
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(0x08111f)
+  scene.fog = new THREE.Fog(0x08111f, 48, 140)
+  const camera = new THREE.PerspectiveCamera(52, 1, .1, 180)
+  camera.position.set(0, 7.2, 11.5)
+  camera.lookAt(0, .4, -14)
+  scene.add(new THREE.HemisphereLight(0xc0e1ff, 0x243044, 2.2))
+  const sun = new THREE.DirectionalLight(0xffe8bf, 2.3)
+  sun.position.set(-5, 12, 10)
+  scene.add(sun)
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(160, 210),
+    new THREE.MeshStandardMaterial({color: 0x15283a, roughness: 1}),
+  )
+  ground.rotation.x = -Math.PI / 2
+  ground.position.set(0, -.16, -72)
+  scene.add(ground)
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 180),
+    new THREE.MeshStandardMaterial({color: 0x2b3948, roughness: .95}),
+  )
+  road.rotation.x = -Math.PI / 2
+  road.position.set(0, -.06, -66)
+  scene.add(road)
+  const edgeMaterial = new THREE.MeshBasicMaterial({color: 0x63f1d0})
+  for (const x of [-5.76, 5.76]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(.12, .035, 180), edgeMaterial)
+    edge.position.set(x, .01, -66)
+    scene.add(edge)
+  }
+  const dashMaterial = new THREE.MeshBasicMaterial({color: 0xd6e2ed})
+  const dashes: THREE.Mesh[] = []
+  for (let z = 10; z > -150; z -= 8) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(.12, .025, 3.1), dashMaterial)
+    dash.position.set(0, .015, z)
+    scene.add(dash)
+    dashes.push(dash)
+  }
+  const buildingMaterial = new THREE.MeshStandardMaterial({color: 0x1d344a, roughness: 1})
+  for (const side of [-1, 1]) {
+    for (let index = 0; index < 14; index++) {
+      const height = 2 + (index * 7 % 5) * .55
+      const building = new THREE.Mesh(new THREE.BoxGeometry(2, height, 3), buildingMaterial)
+      building.position.set(side * (8.5 + index % 3), height / 2 - .12, -index * 11 - 12)
+      scene.add(building)
+    }
+  }
+
+  const lanePositions = [-4.15, -1.4, 1.4, 4.15]
+  const botCars = profiles.map((profile, index) => {
+    const color = [0x517ec4, 0xffa24f, 0xa575d4, 0x44a98d][index]
+    const car = makeCar(color, 0xffe082)
+    car.position.set(lanePositions[index], 0, -42)
+    const label = makeLabel(profile.label, '#63f1d0')
+    label.position.x = lanePositions[index]
+    scene.add(car, label)
+    return {profile, car, label}
+  })
+  const player = makeCar(0xed4e6c, 0x63f1d0)
+  player.position.set(0, 0, 4)
+  const playerLabel = makeLabel('YOU', '#ffd166')
+  playerLabel.position.set(0, 2.45, 4)
+  scene.add(player, playerLabel)
+
+  const resize = () => {
+    const width = Math.max(1, host.clientWidth)
+    const height = Math.max(1, host.clientHeight)
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(host)
+  resize()
+
+  let frameCount = 0
+  let fpsWindowStart = 0
+  let measuredFps = 0
+  return {
+    frame(time, animate, speed, botProgress) {
+      if (animate) {
+        const offset = time * (.001 + speed * .00007) % 8
+        dashes.forEach((dash, index) => { dash.position.z = 10 - index * 8 + offset })
+        player.position.x = Math.sin(time * .00045) * Math.min(.2, speed / 1_200)
+      }
+      botCars.forEach((bot, index) => {
+        const progress = botProgress[index] ?? 0
+        bot.car.position.z = -42 + progress * 38
+        bot.label.position.z = bot.car.position.z
+      })
+      renderer.render(scene, camera)
+      frameCount++
+      if (fpsWindowStart === 0) fpsWindowStart = time
+      const duration = time - fpsWindowStart
+      if (duration >= 1000) {
+        measuredFps = Math.round(frameCount * 1000 / duration)
+        frameCount = 0
+        fpsWindowStart = time
+      }
+      return measuredFps
+    },
+    render: () => renderer.render(scene, camera),
+    dispose() {
+      observer.disconnect()
+      scene.traverse(object => {
+        if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Sprite)) return
+        if (object instanceof THREE.Mesh) object.geometry.dispose()
+        const materials = Array.isArray(object.material) ? object.material : [object.material]
+        for (const material of materials) {
+          if (material instanceof THREE.SpriteMaterial && material.map) material.map.dispose()
+          material.dispose()
+        }
+      })
+      renderer.dispose()
+      canvas.remove()
+      fallback.remove()
+    },
+  }
+}
