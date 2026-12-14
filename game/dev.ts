@@ -92,7 +92,7 @@ const deps: GameDeps = {
     return makeCheckpoint(index)
   },
   onFinish(summary) {
-    report.textContent = `B2 mock race complete.\\n${JSON.stringify({summary, diagnostics: game?.getDiagnostics()}, null, 2)}`
+    report.textContent = `B3 mock race complete.\\n${JSON.stringify({summary, diagnostics: game?.getDiagnostics()}, null, 2)}`
     window.clearInterval(diagnosticsTimer)
   },
   onExit() {
@@ -103,5 +103,5 @@ const deps: GameDeps = {
 
 game = mountGame(root, deps)
 diagnosticsTimer = window.setInterval(() => {
-  if (game) performanceReport.textContent = `Measured playtest frame and input response data (browser machine):\\n${JSON.stringify(game.getDiagnostics(), null, 2)}`
+  if (game) performanceReport.textContent = `Active-game frame interval, render time, and input response (local machine):\\n${JSON.stringify(game.getDiagnostics(), null, 2)}`
 }, 1_000)
