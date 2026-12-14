@@ -1,4 +1,4 @@
-"""Fixed A2 synthetic evaluation corpus. Run from a checkout of the AI package."""
+"""Fixed A2 and A3 synthetic evaluation corpora. Run from a checkout of the AI package."""
 import argparse
 from collections import Counter
 import hashlib
@@ -52,7 +52,18 @@ def latency(values):
     return {"median": median(values), "p95": sorted(values)[ceil(.95 * len(values)) - 1]}
 
 
-def run(directory):
+# A3 release evaluation. These signs are separate from both A2 and tuning.
+RELEASE_SIGNS = [
+    ("PORT 07", 60, 30, 0), ("YELLOW PATH", 50, 76, 0.6),
+    ("Wait Here", 42, 40, 0.9), ("ZONE 66", 52, 115, 1.0),
+    ("MAIN STREET", 64, 15, 0), ("BLOCK 404", 44, 125, 0.7),
+    ("CAR PARK 2", 48, 80, 0.5), ("MILL ROAD", 58, 40, 0.2),
+    ("Limit 35", 38, 128, 1.2), ("EAST WING", 56, 65, 0.4),
+    ("UNIT 222", 46, 90, 0.8), ("Floor 81", 40, 105, 1.0),
+]
+
+
+def run(directory, corpus="a2"):
     engine = OcrEngine(directory)
     if engine.initialization_error:
         raise RuntimeError(engine.initialization_error)
@@ -62,7 +73,7 @@ def run(directory):
         if engine.scan(warmup, str(uuid4()))["status"] != "ok":
             raise RuntimeError("Two-model warm-up failed")
     records = []
-    samples = [(normalize_reference(spec[0]), render(*spec)) for spec in SIGNS]
+    samples = [(normalize_reference(spec[0]), render(*spec)) for spec in (RELEASE_SIGNS if corpus == "a3" else SIGNS)]
     for repeat in range(2):
         for reference, image in samples:
             request_id = str(uuid4())
@@ -85,7 +96,7 @@ def run(directory):
         for entry in model["files"]:
             with (directory / entry["filename"]).open("rb") as file:
                 hashes[entry["filename"]] = hashlib.file_digest(file, "sha256").hexdigest()
-    return dict(cpu=ov.Core().get_property("CPU", "FULL_DEVICE_NAME"), os=platform.platform(),
+    return dict(corpus=corpus, cpu=ov.Core().get_property("CPU", "FULL_DEVICE_NAME"), os=platform.platform(),
                 openvino=ov.__version__, device=engine.device, sha256=hashes, signs=len(samples),
                 warmupScans=2, measuredScans=len(records), exact=exact, accuracy=exact/len(records),
                 edits=edits, referenceChars=chars, cer=edits/chars, mismatches=len(records)-exact,
@@ -96,8 +107,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model_dir", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--corpus", choices=["a2", "a3"], default="a2")
     args = parser.parse_args()
-    report = run(args.model_dir)
+    report = run(args.model_dir, args.corpus)
     data = json.dumps(report, indent=2, allow_nan=False) + "\n"
     if args.output:
         args.output.write_text(data, encoding="utf-8")

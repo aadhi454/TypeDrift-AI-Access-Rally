@@ -81,7 +81,7 @@ def detections(boxes, labels, size):
         raise ValueError("Invalid detector output")
     candidates = []
     for row, label in zip(boxes, labels):
-        if label != 0 or not np.isfinite(row).all() or not 0.5 <= row[4] <= 1:
+        if label != 0 or not np.isfinite(row).all() or not 0.30 <= row[4] <= 1:
             continue
         x0, y0, x1, y1 = np.clip(row[:4].astype(float), 0, 704)
         if x1 <= x0 or y1 <= y0:

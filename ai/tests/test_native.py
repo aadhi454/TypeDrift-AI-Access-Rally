@@ -15,6 +15,7 @@ from accessrally_ocr.pipeline import RESAMPLE, canonical_logits, decode_ctc, dec
 
 AI = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AI))
+from benchmark import render
 from smoke import sign
 
 MODELS = AI / "models/downloads"
@@ -39,6 +40,11 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(result["status"], "ok" if phrase else "no_text")
                 self.assertEqual(result["metrics"]["device"], "CPU")
                 self.assertEqual(len(result["metrics"]["models"]), 2 if phrase else 1)
+
+    def test_faint_sign_with_low_scoring_words(self):
+        result = self.engine.scan(render("Lift 88", 42, 115, 0.9), str(uuid4()))
+        self.assertTrue(valid_scan(result, self.schema))
+        self.assertEqual(result["text"], "lift 88")
 
     def test_real_digit_classes(self):
         for digits in ["01234", "56789", "001"]:

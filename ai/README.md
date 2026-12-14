@@ -58,7 +58,7 @@ git rev-parse HEAD
 uv venv --python 3.11.18 .venv
 $py = ".\.venv\Scripts\python.exe"
 uv pip sync --python $py --require-hashes ai/requirements.lock.txt
-uv pip install --python $py --no-deps ./ai
+uv pip install --python $py --reinstall --no-deps ./ai
 & $py ai/setup_models.py ai/models/downloads
 & $py ai/setup_models.py ai/models/downloads --verify-only
 & $py -m unittest discover -s ai/tests
@@ -68,6 +68,7 @@ Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,OSArchitec
 $env:OPENVINO_TELEMETRY_OPTOUT = "1"
 & $py -c "import openvino as ov,sys; print(sys.version, ov.__version__, ov.Core().get_property('CPU','FULL_DEVICE_NAME'))" | Tee-Object ai/tmp/evidence/runtime.txt
 & $py ai/smoke.py ai/models/downloads --save-images ai/tmp/signs | Tee-Object ai/tmp/evidence/smoke.jsonl
+& $py ai/benchmark.py ai/models/downloads --corpus a3 --output ai/tmp/evidence/benchmark-a3-windows.json
 & $py -m accessrally_ocr ai/models/downloads ai/tmp/signs/sign-0.png
 $novel = Read-Host "Path to an authorized novel PNG or JPEG of a printed sign"
 & $py -m accessrally_ocr ai/models/downloads $novel | Tee-Object ai/tmp/evidence/novel.json
@@ -91,8 +92,8 @@ The detector receives bilinear BGR float32 pixels on the 0–255 scale stretched
 to 704 square. Its boxes and labels outputs have a dynamic first dimension
 capped at 100. Coordinates are detector pixels. The engine clips and scales
 each axis independently, rounds crop edges outward, and drops crops smaller
-than two pixels on either axis. Retain label zero and scores at least 0.5,
-a development cutoff that retained the measured words on these signs. Scores
+than two pixels on either axis. Retain label zero and scores at least 0.30
+(see the A3 experiments below). Scores
 describe detection only. Suppress duplicate boxes at IoU 0.6 and retain at
 most the 20 highest scoring words. Group words sharing at least half the
 shorter vertical span with the current topmost word, then sort left to right.
@@ -170,3 +171,55 @@ The two runs per image measure repeatability; they do not increase corpus
 diversity. This single-font synthetic corpus does not establish camera-photo
 accuracy. The Linux report contains per-scan text, metrics and model hashes.
 Windows hardware measurements remain pending. [Linux report](benchmark-linux.json)
+
+## A3 detector calibration and release evaluation
+
+Eight separate development signs (NORTH POST, Lift 88, DOOR 202, Rail Line 4,
+STILL WATER, LOOP 99, PASS POINT and WALK HERE) were scanned with the pinned
+models. Inspecting the actual detector proposals and decoded crops identified
+correct words below the original 0.50 cutoff. On the stretched input, Lift and
+88 scored 0.34 and 0.45, the trailing 4 scored 0.43, and both LOOP 99 words
+scored about 0.44. Aspect-preserving padding changed rankings in both directions;
+autocontrast produced a merged crop on LOOP 99. A single 0.30 cutoff retained
+the useful original crops without changing geometry or invoking the detector
+again. Scores are detector outputs. Lowering the threshold may admit extra
+regions on cluttered photos. In a negative-control check, ten parallel dark
+bars on a light background changed from A2 no_text to A3 “ietiate”. A seeded
+grayscale noise image returned no_text. The positive-sign benchmark excludes
+these controls. Developer C should keep the scan preview available for review.
+
+The fresh A3 corpus has 12 distinct phrases and uses the same rendering
+conditions and two-pass methodology as A2. The frozen A2 and final A3 engines
+ran on identical A3 images on the i5-6200U. Each row contains 24 timed scans
+after warm-up; all finished without runtime errors.
+
+| Engine / corpus | Exact | CER | Median total | p95 total |
+|---|---:|---:|---:|---:|
+| Historical A2 / A2 | 16/24 | 22.22% | 213.13 ms | 247.80 ms |
+| A3 replay / A2 | 22/24 | 1.85% | 217.44 ms | 254.60 ms |
+| A2 / fresh A3 | 20/24 | 6.60% | 216.05 ms | 272.82 ms |
+| A3 / fresh A3 | 24/24 | 0% | 216.66 ms | 257.65 ms |
+
+On the fresh corpus A3 recovered the trailing digit in CAR PARK 2 and the
+first word in MILL ROAD. On the historical replay BUS STOP 9 became
+“bus stopg” on both passes. These synthetic signs share the bundled font;
+novel camera images and the Windows executable need separate validation.
+Use the Omen procedure above and record the tested Git SHA beside its output.
+[Fresh before](benchmark-a3-before-linux.json) · [Fresh after](benchmark-a3-linux.json).
+
+## Model redistribution handoff
+
+The detector and recognizer each declare the OMZ root LICENSE in their own
+model metadata. Verified upstream revision 32fec02fc17604536d0b3081b0d36db8d7981725
+has identical Apache-2.0 texts at LICENSE and models/intel/LICENSE. Its tree
+contains no separate NOTICE for these two models. [Detector declaration](https://github.com/openvinotoolkit/open_model_zoo/blob/32fec02fc17604536d0b3081b0d36db8d7981725/models/intel/horizontal-text-detection-0001/model.yml)
+and [recognizer declaration](https://github.com/openvinotoolkit/open_model_zoo/blob/32fec02fc17604536d0b3081b0d36db8d7981725/models/intel/text-recognition-0014/model.yml).
+
+When bundling these IRs, give recipients the [upstream license](licenses/Open-Model-Zoo-LICENSE.txt),
+retain relevant source copyright, patent, trademark and attribution notices,
+mark modified files prominently, and reproduce applicable upstream NOTICE
+attributions if supplied. Include the manifest and provenance with the model
+resources. Collect the OpenVINO runtime and other dependencies' own licenses
+and third-party notices from the distributions being packaged. Developer A
+still needs to review the actual distribution and its notices before release.
+[Apache-2.0 section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution)
