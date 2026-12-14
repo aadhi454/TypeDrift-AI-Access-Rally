@@ -10,6 +10,7 @@ import {
   createBotProfiles,
   createCleanupRegistry,
   createFinishOnce,
+  createFrameLoop,
   createPerformanceRecorder,
   createRaceMechanics,
   emptyTypingProgress,
@@ -219,11 +220,11 @@ describe('active race clock', () => {
   })
 })
 
-describe('B2 playtest performance recorder', () => {
-  it('records measured render and input response times without claiming FPS', () => {
+describe('B3 playtest performance recorder', () => {
+  it('records active frame intervals, render time, and input response', () => {
     const recorder = createPerformanceRecorder()
-    recorder.recordFrame(4)
-    recorder.recordFrame(8)
+    recorder.recordFrame(4, 16)
+    recorder.recordFrame(8, 20)
     recorder.recordUiResponse(2)
     recorder.recordUiResponse(6)
     recorder.recordFrame(Number.NaN)
@@ -232,10 +233,54 @@ describe('B2 playtest performance recorder', () => {
       renderedFrames: 2,
       averageFrameMs: 6,
       maxFrameMs: 8,
+      averageFrameIntervalMs: 18,
+      maxFrameIntervalMs: 20,
+      averageFps: 1000 / 18,
       inputEvents: 2,
       averageUiResponseMs: 4,
       maxUiResponseMs: 6,
     })
+  })
+})
+
+describe('active rendering lifecycle', () => {
+  it('does not duplicate animation requests and cancels each paused loop', () => {
+    const callbacks = new Map<number, FrameRequestCallback>()
+    const cancelled: number[] = []
+    const drawn: number[] = []
+    let nextHandle = 1
+    const loop = createFrameLoop(
+      callback => {
+        const handle = nextHandle++
+        callbacks.set(handle, callback)
+        return handle
+      },
+      handle => {
+        cancelled.push(handle)
+        callbacks.delete(handle)
+      },
+      time => drawn.push(time),
+    )
+
+    loop.start()
+    loop.start()
+    expect(callbacks.size).toBe(1)
+    const firstHandle = callbacks.keys().next().value!
+    const firstCallback = callbacks.get(firstHandle)!
+    callbacks.delete(firstHandle)
+    firstCallback(16)
+    expect(drawn).toEqual([16])
+    expect(callbacks.size).toBe(1)
+    loop.stop()
+    expect(loop.running).toBe(false)
+    expect(callbacks.size).toBe(0)
+    expect(cancelled).toEqual([2])
+
+    loop.start()
+    expect(callbacks.size).toBe(1)
+    loop.stop()
+    expect(callbacks.size).toBe(0)
+    expect(cancelled).toEqual([2, 3])
   })
 })
 

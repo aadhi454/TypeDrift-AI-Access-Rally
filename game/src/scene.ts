@@ -26,6 +26,17 @@ function makeCar(color: number, accent: number): THREE.Group {
   const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.32, .13, .12), light)
   bumper.position.set(0, .34, 1.24)
   car.add(bumper)
+  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.22, .11, .22), light)
+  spoiler.position.set(0, .82, -1.02)
+  car.add(spoiler)
+  for (const x of [-.47, .47]) {
+    const spoilerSupport = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .08), body)
+    spoilerSupport.position.set(x, .71, -1.02)
+    car.add(spoilerSupport)
+    const headlight = new THREE.Mesh(new THREE.BoxGeometry(.2, .1, .055), new THREE.MeshBasicMaterial({color: 0xfff0bd}))
+    headlight.position.set(x, .56, 1.22)
+    car.add(headlight)
+  }
   for (const x of [-.75, .75]) {
     for (const z of [-.77, .79]) {
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .18, 12), tire)
@@ -91,7 +102,7 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], resto
     fallback.hidden = false
     return null
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25))
   renderer.setClearColor(0x08111f, 1)
 
   const scene = new THREE.Scene()
@@ -133,6 +144,13 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], resto
     scene.add(dash)
     dashes.push(dash)
   }
+  const laneMaterial = new THREE.MeshBasicMaterial({color: 0x8da2b8, transparent: true, opacity: .35})
+  const laneGeometry = new THREE.BoxGeometry(.045, .018, 180)
+  for (const x of [-2.7, 2.7]) {
+    const laneLine = new THREE.Mesh(laneGeometry, laneMaterial)
+    laneLine.position.set(x, .012, -66)
+    scene.add(laneLine)
+  }
   const buildingMaterial = new THREE.MeshStandardMaterial({color: 0x1d344a, roughness: 1})
   const darkWindowMaterial = new THREE.MeshBasicMaterial({color: 0x233347})
   const litWindowMaterial = new THREE.MeshBasicMaterial({color: 0xffdf86})
@@ -154,7 +172,7 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], resto
   const restoredWindowCount = Math.ceil(windows.length * Math.min(1, restoredCheckpoints / 3))
   windows.forEach((windowMesh, index) => { windowMesh.material = index < restoredWindowCount && !animateRestoration ? litWindowMaterial : darkWindowMaterial })
   let restorationStarted = animateRestoration && restoredWindowCount > 0
-  let restorationStart = 0
+  let restorationStart: number | null = null
   if (restorationStarted) windows.forEach((windowMesh, index) => { if (index < restoredWindowCount) windowMesh.material = darkWindowMaterial })
 
   const routeSafeMaterial = new THREE.MeshBasicMaterial({color: 0x63f1d0})
@@ -196,22 +214,31 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], resto
   resize()
 
   let routeChoice: RouteChoice | null = null
+  let previousFrameTime: number | null = null
+  let activeSceneMs = 0
   return {
     frame(time, animate, speed, botProgress, effects) {
       const frameStart = performance.now()
+      const deltaMs = previousFrameTime === null ? 0 : Math.min(50, Math.max(0, time - previousFrameTime))
+      previousFrameTime = time
+      if (animate) activeSceneMs += deltaMs
       if (restorationStarted) {
-        if (restorationStart === 0) restorationStart = time
-        const progress = Math.min(1, (time - restorationStart) / 850)
+        if (restorationStart === null) restorationStart = activeSceneMs
+        const progress = Math.min(1, (activeSceneMs - restorationStart) / 850)
         if (progress >= 1) restorationStarted = false
         const litThrough = Math.ceil(restoredWindowCount * progress)
         windows.forEach((windowMesh, index) => { if (index < restoredWindowCount) windowMesh.material = index < litThrough ? litWindowMaterial : darkWindowMaterial })
       }
       if (animate) {
         const actualSpeed = effects.stalled ? speed * .25 : effects.nitro ? speed * 1.8 : speed
-        const offset = time * (.001 + actualSpeed * .00007) % 8
-        dashes.forEach((dash, index) => { dash.position.z = 10 - index * 8 + offset })
-        player.position.x = Math.sin(time * .00045) * Math.min(.2, speed / 1_200)
+        const offset = activeSceneMs * (.001 + actualSpeed * .00007) % 8
+        for (let index = 0; index < dashes.length; index++) dashes[index].position.z = 10 - index * 8 + offset
+        player.position.x = Math.sin(activeSceneMs * .00045) * Math.min(.2, speed / 1_200)
       }
+      const cameraTargetX = player.position.x * .35 + (effects.drifting ? .24 : 0)
+      const cameraEase = 1 - Math.exp(-deltaMs * .006)
+      camera.position.x += (cameraTargetX - camera.position.x) * cameraEase
+      camera.lookAt(camera.position.x * .25, .4, -14)
       player.rotation.z = effects.drifting ? .24 : effects.stalled ? -.08 : 0
       player.position.x += effects.drifting ? .12 : 0
       playerLabel.material.color.set(effects.stalled ? 0xff8996 : effects.nitro ? 0x63f1d0 : 0xffd166)
@@ -246,6 +273,8 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], resto
       litWindowMaterial.dispose()
       routeSafeMaterial.dispose()
       routeBoldMaterial.dispose()
+      laneGeometry.dispose()
+      laneMaterial.dispose()
       renderer.dispose()
       canvas.remove()
       fallback.remove()

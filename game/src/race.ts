@@ -156,6 +156,9 @@ export interface GamePerformanceSnapshot {
   renderedFrames: number
   averageFrameMs: number
   maxFrameMs: number
+  averageFrameIntervalMs: number
+  maxFrameIntervalMs: number
+  averageFps: number
   inputEvents: number
   averageUiResponseMs: number
   maxUiResponseMs: number
@@ -165,15 +168,23 @@ export function createPerformanceRecorder() {
   let renderedFrames = 0
   let frameTotal = 0
   let maxFrameMs = 0
+  let frameIntervalCount = 0
+  let frameIntervalTotal = 0
+  let maxFrameIntervalMs = 0
   let inputEvents = 0
   let uiTotal = 0
   let maxUiResponseMs = 0
   return {
-    recordFrame(milliseconds: number) {
+    recordFrame(milliseconds: number, intervalMs = 0) {
       if (!Number.isFinite(milliseconds) || milliseconds < 0) return
       renderedFrames++
       frameTotal += milliseconds
       maxFrameMs = Math.max(maxFrameMs, milliseconds)
+      if (Number.isFinite(intervalMs) && intervalMs > 0) {
+        frameIntervalCount++
+        frameIntervalTotal += intervalMs
+        maxFrameIntervalMs = Math.max(maxFrameIntervalMs, intervalMs)
+      }
     },
     recordUiResponse(milliseconds: number) {
       if (!Number.isFinite(milliseconds) || milliseconds < 0) return
@@ -186,11 +197,43 @@ export function createPerformanceRecorder() {
         renderedFrames,
         averageFrameMs: renderedFrames ? frameTotal / renderedFrames : 0,
         maxFrameMs,
+        averageFrameIntervalMs: frameIntervalCount ? frameIntervalTotal / frameIntervalCount : 0,
+        maxFrameIntervalMs,
+        averageFps: frameIntervalCount ? 1000 / (frameIntervalTotal / frameIntervalCount) : 0,
         inputEvents,
         averageUiResponseMs: inputEvents ? uiTotal / inputEvents : 0,
         maxUiResponseMs,
       }
     },
+  }
+}
+
+export function createFrameLoop(
+  requestFrame: (callback: FrameRequestCallback) => number,
+  cancelFrame: (handle: number) => void,
+  onFrame: (time: number) => void,
+) {
+  let handle: number | null = null
+  let running = false
+  const tick: FrameRequestCallback = time => {
+    handle = null
+    if (!running) return
+    onFrame(time)
+    if (running) handle = requestFrame(tick)
+  }
+  return {
+    start() {
+      if (running) return
+      running = true
+      handle = requestFrame(tick)
+    },
+    stop() {
+      if (!running) return
+      running = false
+      if (handle !== null) cancelFrame(handle)
+      handle = null
+    },
+    get running() { return running },
   }
 }
 

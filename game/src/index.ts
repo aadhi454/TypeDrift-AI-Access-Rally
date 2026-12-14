@@ -10,6 +10,7 @@ import {
   createBotProfiles,
   createCleanupRegistry,
   createFinishOnce,
+  createFrameLoop,
   createPerformanceRecorder,
   createRaceMechanics,
   emptyTypingProgress,
@@ -86,8 +87,10 @@ const styles = `
 .td-game__restoration{margin:.75rem auto;padding:.85rem 1.2rem;max-width:32rem;border:1px solid var(--td-accent);border-radius:.7rem;background:linear-gradient(110deg,#102b36,#1c4c4a,#d6a546);color:#fff;font-weight:850;box-shadow:0 0 1.4rem #63f1d044}
 .td-game__center{text-align:center;padding:clamp(1rem,3vw,2.2rem)}
 .td-game__center .td-game__actions{justify-content:center;margin-top:1rem}
+.td-game__actions button{max-width:100%}
 .td-game__sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:780px){.td-game__layout{grid-template-columns:1fr}.td-game__scene-wrap,.td-game__scene{min-height:16rem}}
+@media(max-width:440px){.td-game__actions{align-items:stretch;flex-direction:column}.td-game__actions button{width:100%}.td-game__stats{gap:.45rem}.td-game__stat{flex-basis:5rem;min-width:5rem}.td-game__bots{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.td-game *, .td-game *::before,.td-game *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `
 
@@ -159,7 +162,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let scene: GameScene | null = null
   let sceneHost: HTMLElement | null = null
   let controller: AbortController | null = null
-  let animationFrame = 0
+  let animationLoop: ReturnType<typeof createFrameLoop> | null = null
   let timerId = 0
   let loadingTimer = 0
   let stalledUntil = 0
@@ -191,7 +194,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   cleanup.add(() => { controller?.abort(); controller = null })
   cleanup.add(clearTimer)
   cleanup.add(clearLoadingTimer)
-  cleanup.add(() => { if (animationFrame) window.cancelAnimationFrame(animationFrame); animationFrame = 0 })
+  cleanup.add(() => animationLoop?.stop())
   cleanup.add(disposeScene)
   cleanup.add(() => app.remove())
 
@@ -295,7 +298,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       ['accuracy', 'Accuracy', `${lastScore.accuracy}%`],
       ['rank', 'Position', `${ordinal(lastScore.rank)} / 5`],
       ['errors', 'Errors', String(errors)],
-      ['render', 'Render ms', '…'],
+      ['render', 'Latest frame · ms', '…'],
       ['bonus', 'Rally bonus', String(mechanics.bonusPoints)],
     ]) {
       const stat = element('div', 'td-game__stat')
@@ -311,6 +314,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const layout = element('div', 'td-game__layout')
     disposeScene()
     sceneHost = element('div', 'td-game__scene-wrap')
+    sceneHost.setAttribute('role', 'img')
     sceneHost.setAttribute('aria-label', 'Three dimensional race track with your car and four labeled bots')
     scene = createGameScene(sceneHost, profiles, restoredCheckpoints, restorationPending && !settings.reducedMotion)
     restorationPending = false
@@ -387,6 +391,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     layout.append(sceneHost, panel)
     content.replaceChildren(layout)
     updateRaceHud()
+    if (paused) actions.querySelector<HTMLButtonElement>('button')?.focus()
     if (!paused && view === 'racing') window.requestAnimationFrame(() => input.focus())
     input.addEventListener('keydown', event => {
       if (view !== 'racing' || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
@@ -435,7 +440,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('role', 'status')
-    card.append(element('h2', '', 'Loading checkpoint'))
+    const title = element('h2', '', 'Loading checkpoint')
+    title.tabIndex = -1
+    card.append(title)
     card.append(element('p', '', message))
     const slow = element('p', '', 'Race time is stopped while the provider responds.')
     slow.dataset.slow = ''
@@ -447,6 +454,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     exit.addEventListener('click', exitGame)
     card.append(exit)
     content.append(card)
+    title.focus({preventScroll: true})
   }
   const renderReady = () => {
     view = 'ready'
@@ -455,7 +463,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!checkpoint) return
     const card = element('section', 'td-game__panel')
     card.append(element('div', 'td-game__eyebrow', `Checkpoint ${missionIndex + 1} of ${deps.missions.length} · Source: ${checkpoint.scan.source.toUpperCase()}`))
-    card.append(element('h2', '', checkpoint.mission.title))
+    const title = element('h2', '', checkpoint.mission.title)
+    title.tabIndex = -1
+    card.append(title)
     card.append(element('span', 'td-game__tag', checkpoint.mission.cue))
     appendSourceAndOcr(card, checkpoint)
     card.append(element('p', '', unknownScan
@@ -489,6 +499,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     actions.append(exit)
     card.append(actions)
     content.append(card)
+    title.focus({preventScroll: true})
   }
   const renderPaused = () => {
     view = 'paused'
@@ -500,7 +511,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     content.replaceChildren()
     const card = element('section', 'td-game__panel td-game__center')
     card.setAttribute('role', 'alert')
-    card.append(element('h2', '', 'Checkpoint could not load'))
+    const title = element('h2', '', 'Checkpoint could not load')
+    title.tabIndex = -1
+    card.append(title)
     card.append(element('p', '', message))
     card.append(element('p', '', 'The active race clock is stopped. Retry the same checkpoint or leave the rally.'))
     const actions = element('div', 'td-game__actions')
@@ -511,6 +524,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     actions.append(retry, exit)
     card.append(actions)
     content.append(card)
+    title.focus({preventScroll: true})
   }
   const renderResult = () => {
     view = 'result'
@@ -520,6 +534,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     card.setAttribute('aria-labelledby', 'td-result-heading')
     const title = element('h2', '', 'Rally complete')
     title.id = 'td-result-heading'
+    title.tabIndex = -1
     card.append(title)
     card.append(element('p', '', hasUnscoredScan
       ? `Rally complete. An unknown Reality Scan was skipped without scoring. Source: ${deps.mode.toUpperCase()}.`
@@ -549,9 +564,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     actions.append(exit)
     card.append(actions)
     content.append(card)
+    title.focus({preventScroll: true})
   }
   const finishRace = () => {
     if (view === 'result' || view === 'exited') return
+    animationLoop?.stop()
     clock.pause(performance.now())
     const score = refreshScore()
     renderResult()
@@ -573,6 +590,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const loadCheckpoint = async (index: number) => {
     if (destroyed || cleanup.disposed) return
+    animationLoop?.stop()
     if (!deps.missions[index]) {
       renderError('The requested checkpoint is not part of this rally.')
       return
@@ -651,6 +669,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
   const pauseRace = () => {
     if (view !== 'racing') return
+    animationLoop?.stop()
     clock.pause(performance.now())
     renderPaused()
     announce('Race paused. Active time is stopped.')
@@ -660,6 +679,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     clock.resume(performance.now())
     view = 'racing'
     buildRaceLayout(false)
+    startAnimation()
     announce('Race resumed.')
   }
   const startRace = () => {
@@ -674,6 +694,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     } else clock.resume(performance.now())
     view = 'racing'
     buildRaceLayout(false)
+    startAnimation()
     announce('Race started. Type only the text you can verify from the source.')
   }
   const completeCheckpoint = async () => {
@@ -725,26 +746,43 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     cleanup.dispose()
     deps.onExit()
   }
-  const startAnimation = () => {
-    if (animationFrame || destroyed) return
-    const loop = (time: number) => {
-      if (destroyed) return
+  let lastActiveFrameTime: number | null = null
+  let lastHudUpdate = 0
+  let lastRenderMs = 0
+  animationLoop = createFrameLoop(
+    callback => window.requestAnimationFrame(callback),
+    handle => window.cancelAnimationFrame(handle),
+    time => {
+      if (destroyed || view !== 'racing') {
+        animationLoop?.stop()
+        return
+      }
+      const frameInterval = lastActiveFrameTime === null ? 0 : time - lastActiveFrameTime
+      lastActiveFrameTime = time
       const score = refreshScore(time)
       const speed = Math.min(240, 55 + score.wpm * 2)
-      const renderMs = scene?.frame(time, view === 'racing' && !settings.reducedMotion, speed, latestBotProgress, {
+      const renderMs = scene?.frame(time, !settings.reducedMotion, speed, latestBotProgress, {
         nitro: isNitroActive(mechanics, time),
-        stalled: view === 'racing' && time < stalledUntil,
-        drifting: view === 'racing' && !settings.reducedMotion && time < driftUntil,
+        stalled: time < stalledUntil,
+        drifting: !settings.reducedMotion && time < driftUntil,
       })
       if (renderMs !== undefined) {
-        performanceRecorder.recordFrame(renderMs)
-        const renderNode = content.querySelector<HTMLElement>('[data-stat="render"]')
-        if (renderNode) renderNode.textContent = renderMs.toFixed(2)
+        lastRenderMs = renderMs
+        performanceRecorder.recordFrame(renderMs, frameInterval)
       }
-      if (view === 'racing') updateRaceHud()
-      animationFrame = window.requestAnimationFrame(loop)
-    }
-    animationFrame = window.requestAnimationFrame(loop)
+      if (time - lastHudUpdate >= 100) {
+        updateRaceHud()
+        const renderNode = content.querySelector<HTMLElement>('[data-stat="render"]')
+        if (renderNode && renderMs !== undefined) renderNode.textContent = lastRenderMs.toFixed(2)
+        lastHudUpdate = time
+      }
+    },
+  )
+  const startAnimation = () => {
+    if (destroyed || view !== 'racing') return
+    lastActiveFrameTime = null
+    lastHudUpdate = 0
+    animationLoop?.start()
   }
   const onVisibilityChange = () => {
     if (document.hidden && view === 'racing') pauseRace()
@@ -762,8 +800,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   app.style.fontSize = `${settings.textScale}em`
   renderBriefing()
-  startAnimation()
-
   return {
     destroy() {
       if (destroyed) return
