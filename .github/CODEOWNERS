@@ -1,0 +1,5 @@
+# Review routing template. Replace comments with verified GitHub handles
+# with write access after the team confirms assignments. Put wildcard first.
+# *          @developer-a
+# /game/     @developer-b
+# /platform/ @developer-c

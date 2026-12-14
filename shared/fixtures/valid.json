@@ -1,0 +1,121 @@
+[
+  {
+    "version": 1,
+    "requestId": "d7b2d74a-bd47-4787-92fd-d2ca4a987157",
+    "source": "mock",
+    "status": "ok",
+    "image": {
+      "width": 200,
+      "height": 100
+    },
+    "regions": [
+      {
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "text": "Turn left",
+        "detectionScore": null
+      }
+    ],
+    "text": "Turn left",
+    "metrics": null,
+    "error": null
+  },
+  {
+    "version": 1,
+    "requestId": "d7b2d74a-bd47-4787-92fd-d2ca4a987157",
+    "source": "curated",
+    "status": "ok",
+    "image": {
+      "width": 200,
+      "height": 100
+    },
+    "regions": [
+      {
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "text": "Turn left",
+        "detectionScore": null
+      }
+    ],
+    "text": "Turn left",
+    "metrics": null,
+    "error": null
+  },
+  {
+    "version": 1,
+    "requestId": "d7b2d74a-bd47-4787-92fd-d2ca4a987157",
+    "source": "openvino",
+    "status": "ok",
+    "image": {
+      "width": 200,
+      "height": 100
+    },
+    "regions": [
+      {
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "text": "Turn left",
+        "detectionScore": null
+      }
+    ],
+    "text": "Turn left",
+    "metrics": {
+      "device": "CPU",
+      "models": [
+        "fixture"
+      ],
+      "detectionMs": 1,
+      "recognitionMs": 2,
+      "totalMs": 3
+    },
+    "error": null
+  },
+  {
+    "version": 1,
+    "requestId": "d7b2d74a-bd47-4787-92fd-d2ca4a987157",
+    "source": "openvino",
+    "status": "no_text",
+    "image": {
+      "width": 200,
+      "height": 100
+    },
+    "regions": [],
+    "text": "",
+    "metrics": {
+      "device": "CPU",
+      "models": [
+        "fixture"
+      ],
+      "detectionMs": 1,
+      "recognitionMs": 2,
+      "totalMs": 3
+    },
+    "error": null
+  },
+  {
+    "version": 1,
+    "requestId": "d7b2d74a-bd47-4787-92fd-d2ca4a987157",
+    "source": "mock",
+    "status": "error",
+    "image": null,
+    "regions": [],
+    "text": "",
+    "metrics": null,
+    "error": {
+      "code": "MODEL_UNAVAILABLE",
+      "message": "A1 pending"
+    }
+  }
+]
