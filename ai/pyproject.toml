@@ -6,8 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "accessrally-ocr"
 version = "0.1.0"
 requires-python = "==3.11.*"
-dependencies = ["jsonschema==4.25.1"]
+dependencies = ["jsonschema==4.25.1", "openvino==2025.4.0", "numpy==2.2.6", "pillow==12.2.0"]
 
 [tool.setuptools]
 packages = ["accessrally_ocr"]
 package-dir = {"" = "src"}
+
+[tool.setuptools.data-files]
+"share/accessrally-ocr" = ["model-manifest.json"]
