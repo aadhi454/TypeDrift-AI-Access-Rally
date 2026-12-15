@@ -1,0 +1,121 @@
+.td-game .nova-controls button{padding:.32em .8em;font-size:.79em;border-radius:.3em}
+.td-game .nova-controls button[aria-pressed=true]{color:var(--td-accent);border-color:currentColor}
+.nova-card{--rose:#ff81a9;overflow-wrap:anywhere}
+.nova-stage{
+  display:grid;grid-template-columns:31% 69%;position:relative;isolation:isolate;
+  background:linear-gradient(120deg,#1a1638,#070b1e 38%);border:1px solid var(--td-line);
+  border-bottom:0;overflow:hidden;border-radius:.7rem .7rem 0 0
+}
+.nova-stage .td-game__scene-wrap{
+  height:100%;min-height:clamp(19rem,52dvh,36rem);border:none;border-radius:0;
+  mask-image:linear-gradient(90deg,transparent,black 24%)
+}
+.nova-stage .td-game__scene-fallback{margin:0}
+.nova-copy{z-index:1;align-self:center;width:max-content;max-width:130%;padding:2rem 0 2rem 3.5cqw}
+.nova-copy .td-game__eyebrow{
+  display:flex;align-items:center;gap:.8em;color:var(--rose);letter-spacing:.28em;font-size:.85em
+}
+.nova-copy .td-game__eyebrow::before{
+  content:"";width:2.6em;height:.8em;transform:skew(-22deg);
+  background:repeating-linear-gradient(90deg,currentColor 0 .45em,transparent .45em .8em)
+}
+.nova-title{
+  font-weight:1000;font-size:max(2.1em,7.1cqw);line-height:.92;font-style:italic;letter-spacing:-.064em;
+  margin:.21em 0 .32em;text-transform:uppercase;text-shadow:0 .05em .15em #040510
+}
+.nova-title em{display:block;color:var(--td-accent)}
+.nova-call,.nova-motto{font-size:.8em;font-weight:750;color:var(--td-muted);text-transform:uppercase;letter-spacing:.1em}
+.nova-radio{
+  position:relative;display:flex;align-items:center;gap:1.15em;min-height:7.6em;
+  padding:1em 2cqw;background:var(--td-panel);border:1px solid var(--td-line);border-top:2px solid var(--td-accent)
+}
+.nova-radio::before{
+  content:"";flex:none;width:4.7em;height:4.7em;background:url('./iona.svg') center/cover;
+  border:1px solid var(--td-accent);clip-path:polygon(0 0,100% 0,100% 85%,85% 100%,0 100%)
+}
+.nova-radio>div:first-child{flex:1;min-width:0}
+.nova-radio p{margin:.3em 0 0;max-width:66ch;font-size:1.07em;font-weight:550}
+.nova-radio .td-game__actions{max-width:44%;justify-content:flex-end}
+.nova-card[data-playing=true] .nova-radio::after{
+  content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--rose);
+  transform-origin:left;transform:scaleX(var(--transmission,0))
+}
+.nova-guide{margin:.9em 0;color:var(--td-muted);font-size:.94em}
+.nova-guide summary{cursor:pointer;width:fit-content;font-weight:650}
+.nova-guide summary:focus-visible{outline:2px solid var(--td-warn)}
+.nova-route{list-style:none;display:flex;gap:.5rem;margin:.8rem 0;padding:0;flex-wrap:wrap}
+.nova-route li{
+  display:flex;gap:.8em;align-items:center;flex:1 1 10em;min-width:0;padding:.6em .9em;
+  font-weight:700;color:var(--td-muted);background:var(--td-panel);font-size:.86em;
+  border:1px solid var(--td-line);border-bottom-width:3px;overflow-wrap:anywhere
+}
+.nova-route b{font:700 1em Consolas,monospace;color:inherit}
+.nova-route li[aria-current=step]{color:var(--td-warn);border-bottom-color:currentColor;background:var(--td-panel-2)}
+.nova-route li[data-done=true]{color:var(--td-accent);border-bottom-color:currentColor}
+.nova-ready{max-width:72rem;margin:auto;padding:clamp(.75rem,2cqw,1.75rem)}
+.nova-ready .nova-route{margin:0 0 1.1em}
+.nova-ready h2{margin:.05em 0;font-style:italic;font-size:1.7em}
+.td-game .nova-task{border-left:3px solid var(--td-accent);padding-left:.72em;color:var(--td-ink)}
+.td-game__layout .nova-task{font-size:.85em}
+.nova-confirm{color:var(--td-accent);font-weight:700;margin-bottom:.85em}
+.nova-result .td-game__scene-wrap{min-height:clamp(16rem,36dvh,24rem)}
+.nova-result .nova-title{font-size:max(2em,5.9cqw)}
+.nova-result .nova-radio{min-height:0;padding-block:.85em}
+.nova-result .nova-radio p{max-width:85ch}
+.nova-result .nova-radio::before{width:3.9em;height:3.9em}
+.nova-result .td-game__stat{text-align:center}
+.nova-result .td-game__actions{justify-content:center;margin-top:1em}
+.nova-signature,.nova-motto{text-align:center;display:block}
+.nova-signature{margin:.8em auto .12em;font-size:1.25em;font-style:italic;text-transform:uppercase;color:var(--td-accent)}
+.td-game[data-contrast=true] .nova-card{--rose:var(--td-accent)}
+.td-game[data-contrast=true] .nova-stage{background:black}
+.td-game[data-contrast=true] .nova-title{text-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+  .td-game[data-reduced=false] .nova-card[data-playing=true] .nova-stage{animation:nova-in .8s ease-out}
+  .td-game[data-reduced=false] .nova-result .nova-copy,
+  .td-game[data-reduced=false] .nova-confirm{animation:nova-rise .48s ease-out}
+}
+@keyframes nova-in{from{opacity:0}to{opacity:1}}
+@keyframes nova-rise{from{opacity:.2;transform:translateY(.65rem)}to{opacity:1;transform:none}}
+@container(max-width:64rem){
+  .nova-radio{flex-wrap:wrap;padding:1em}
+  .nova-radio .td-game__actions{flex-basis:100%;max-width:100%;justify-content:flex-start}
+  .nova-stage .td-game__scene-wrap{min-height:18rem}
+  .nova-copy .td-game__eyebrow{font-size:.75em;letter-spacing:.12em}
+}
+@container(max-width:48rem){
+  .nova-stage{display:flex;flex-direction:column}
+  .nova-stage .td-game__scene-wrap{min-height:0;height:clamp(10rem,52cqw,20rem);mask-image:none}
+  .nova-copy{padding:.9rem;max-width:100%;width:100%}
+  .nova-title,.nova-result .nova-title{font-size:max(1.55em,9.4cqw);line-height:1}
+  .nova-title em{display:inline}
+  .nova-call{display:none}
+  .nova-radio{gap:.68rem}
+  .nova-radio::before,.nova-result .nova-radio::before{width:2.7em;height:2.7em;align-self:flex-start}
+  .nova-radio .td-game__actions{flex-direction:row;align-items:center}
+  .nova-radio .td-game__actions button{width:auto}
+  .nova-route li{font-size:.8em;padding:.4em .55em}
+  .nova-route{gap:.3em}
+}
+.nova-review{display:grid;grid-template-columns:1fr 1.09fr;gap:2.1cqw;align-items:center;margin:1em 0 1.3em}
+.nova-review>div{min-width:0}
+.nova-objective h2{width:fit-content;font-size:max(1.5em,2.45cqw);line-height:1.14;margin:.35em 0 .6em}
+.nova-objective .nova-radio{gap:1em;padding:1em;background:var(--td-panel-2);min-height:0;margin-bottom:1.2em}
+.nova-objective .nova-radio p{color:var(--td-ink);margin-bottom:0;font-size:1em}
+.nova-objective .nova-radio::before{width:3.7em;height:3.7em}
+.nova-scan{background:var(--td-bg);border:1px solid var(--td-line);border-radius:.45em;padding:1em}
+.nova-scan .td-game__row,.nova-scan h3{color:var(--td-muted);font-size:.78em;letter-spacing:.08em;text-transform:uppercase}
+.nova-scan .td-game__raw{margin:0;font-size:1.16em;min-height:0}
+.nova-scan .td-game__mission-image{max-height:12rem;margin:.8em 0 1em}
+.nova-ready .td-game__route{margin:1em 0}
+.nova-result h2:focus{outline:none}
+.nova-copy:focus-within{box-shadow:inset 3px 0 var(--td-accent)}
+@container(max-width:58rem){
+  .nova-review{grid-template-columns:minmax(0,1fr);gap:.5em}
+  .nova-objective .nova-radio{flex-wrap:nowrap}
+}
+@container(max-width:32rem){
+  .nova-objective .nova-radio{display:block}
+  .nova-objective .nova-radio::before{display:none}
+  .nova-result .nova-call{display:block}
+}

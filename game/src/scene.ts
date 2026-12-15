@@ -43,6 +43,7 @@ function makeLabel(text: string, color: string): THREE.Sprite {
 
 export interface GameScene {
   frame(time: number, animate: boolean, speed: number, botProgress: number[], effects: SceneEffects): number | undefined
+  briefing(fraction: number): void
   render(): void
   restoreCity(fraction: number, animate: boolean): void
   setRouteChoice(choice: RouteChoice | null): void
@@ -160,6 +161,15 @@ export function createGameScene(host: HTMLElement, profiles: BotProfile[], initi
   observer.observe(host)
 
   return {
+    briefing(fraction) {
+      // A separate camera pass only. No simulated race time or car progress.
+      const t = THREE.MathUtils.clamp(fraction, 0, 1)
+      const sweep = 1 - THREE.MathUtils.smootherstep(t, 0, .8)
+      camera.position.set(-4.8 * sweep, 2.55 + 5.4 * sweep, 7.4 + 6 * sweep)
+      camera.rotation.set(-.115 - .31 * sweep, -.33 * sweep, -.035 * sweep, 'YXZ')
+      city.update(54 * (t - 1), power)
+      renderer.render(scene, camera)
+    },
     frame(time, animate, speed, botProgress, effects) {
       const start = performance.now()
       const bodyColor = effects.stalled ? 0xff1540 : 0x00dfff
