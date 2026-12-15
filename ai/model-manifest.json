@@ -1,5 +1,51 @@
 {
   "version": 1,
-  "models": [],
-  "redistributionStatus": "pending verification"
+  "release": "OMZ 2023.0 models_bin/1",
+  "precision": "FP16",
+  "verification": "Upstream size and SHA384; SHA256 computed from verified download",
+  "redistributionStatus": "Model-specific manifests point to Apache-2.0; review notices before bundling.",
+  "models": [
+    {
+      "name": "horizontal-text-detection-0001",
+      "metadata": "https://raw.githubusercontent.com/openvinotoolkit/open_model_zoo/master/models/intel/horizontal-text-detection-0001/model.yml",
+      "license": "https://raw.githubusercontent.com/openvinotoolkit/open_model_zoo/master/LICENSE",
+      "files": [
+        {
+          "filename": "horizontal-text-detection-0001.xml",
+          "source": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/horizontal-text-detection-0001/FP16/horizontal-text-detection-0001.xml",
+          "size": 834824,
+          "upstreamSha384": "40bf45db2bd325d36e4b3bea6423042bf95959b3b6b846daab514bb80c1436344be8aabfc14a0402273135847d6bd7d7",
+          "sha256": "a8188ad35c4256f4f14e7d6157c12e9eedfd3a16d6cd4596b0705a2fe4e8d393"
+        },
+        {
+          "filename": "horizontal-text-detection-0001.bin",
+          "source": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/horizontal-text-detection-0001/FP16/horizontal-text-detection-0001.bin",
+          "size": 3876900,
+          "upstreamSha384": "bee59fcdb7946b5efc702cb71271b4e4abd0f2c48a4f33a9d679f9743b44bfa52dc550eed70f42c856b59436bbd30d1c",
+          "sha256": "cb6acd975ce014690f7934cf8ce78448231c99d4296e855a5160c6a7650aba4f"
+        }
+      ]
+    },
+    {
+      "name": "text-recognition-0014",
+      "metadata": "https://raw.githubusercontent.com/openvinotoolkit/open_model_zoo/master/models/intel/text-recognition-0014/model.yml",
+      "license": "https://raw.githubusercontent.com/openvinotoolkit/open_model_zoo/master/LICENSE",
+      "files": [
+        {
+          "filename": "text-recognition-0014.xml",
+          "source": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/text-recognition-0014/FP16/text-recognition-0014.xml",
+          "size": 167621,
+          "upstreamSha384": "fe8075e338c8ba2535934f175c4a36a147396792c205291887a9d892c04aa6152715cda5c51ac7d6c41d52f3e9ab7c60",
+          "sha256": "0b6f67d93e36269f49c84746ee78f34a0624074cfed08b95f0b401fb91b713e3"
+        },
+        {
+          "filename": "text-recognition-0014.bin",
+          "source": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/text-recognition-0014/FP16/text-recognition-0014.bin",
+          "size": 18277878,
+          "upstreamSha384": "1c3b20d22ec03a451262e47804be78783c21daced4bd9532516f0b75f439d5ce3fe8f06da107f4320f0bebf01fca5d46",
+          "sha256": "3526e4bd2b878ac7baa975d3d672d45497de89befd4cd1c81acf64e7d3f5aa66"
+        }
+      ]
+    }
+  ]
 }
