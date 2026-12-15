@@ -1,3 +1,6 @@
+import {assignment, confirmation, createSignal, fullyRestored, missionStrip, transmission} from './operation'
+import {runBriefing} from './briefing'
+import operationStyles from './operation.css?inline'
 import {isScanResult} from '../../shared/contract'
 import raceStyles from './rally.css?inline'
 import type {Checkpoint, GameDeps, RaceSummary, Settings} from '../../shared/types'
@@ -128,7 +131,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }, 0)
   const missionIds = deps.missions.map(mission => mission.id)
   const style = element('style')
-  style.textContent = styles + raceStyles
+  style.textContent = styles + raceStyles + operationStyles
   const app = element('section', 'td-game')
   app.dataset.contrast = String(deps.settings.highContrast)
   app.setAttribute('aria-label', 'TypeDrift recovery rally')
@@ -138,7 +141,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   titleBlock.append(element('div', 'td-game__eyebrow', 'TypeDrift · Access Rally'))
   titleBlock.append(element('h2', 'td-game__title', 'Recovery Rally'))
   const badge = element('span', 'td-game__badge', `${deps.mode.toUpperCase()} · ${deps.settings.untimed ? 'Practice' : 'Timed'}`)
-  header.append(titleBlock, badge)
+  header.append(titleBlock)
   const content = element('div')
   const live = element('div', 'td-game__sr-only')
   live.setAttribute('aria-live', 'polite')
@@ -170,8 +173,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let loadingTimer = 0
   let stalledUntil = 0
   let driftUntil = 0
-  let restoredCheckpoints = 0
-  const power = () => restoredCheckpoints / Math.max(1,deps.missions.length)
+  const verified = new Set<number>()
+  const power = () => verified.size / Math.max(1, deps.missions.length)
+  const routeStrip = (current = -1) => missionStrip(deps.missions, verified, current)
+  let briefing: ReturnType<typeof runBriefing> | undefined
+  const signal = createSignal()
+  cleanup.add(signal.close)
+  cleanup.add(() => briefing?.stop())
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   const reduced = () => settings.reducedMotion || motionPreference.matches
   let hasUnscoredScan = false
@@ -182,6 +190,23 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let latestBotProgress = profiles.map(() => 0)
   const performanceRecorder = createPerformanceRecorder()
 
+  const restored = () => fullyRestored(deps.missions.length, verified.size, hasUnscoredScan)
+  const sound = button('Sound', true)
+  const updateSound = () => {
+    sound.textContent = settings.muted ? 'Sound off' : 'Sound on'
+    sound.setAttribute('aria-pressed', String(!settings.muted))
+    if (settings.muted) signal.close()
+  }
+  sound.setAttribute('aria-label', 'Mission sounds')
+  sound.addEventListener('click', () => {
+    settings.muted = !settings.muted
+    updateSound()
+    if (!settings.muted) signal.play([494, 740])
+  })
+  updateSound()
+  const controls = element('div', 'nova-controls')
+  controls.append(badge, sound)
+  header.append(controls)
   const fireFinish = createFinishOnce((summary: RaceSummary) => deps.onFinish(summary))
   const clearTimer = () => {
     if (timerId) window.clearInterval(timerId)
@@ -257,9 +282,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     })
     const status = content.querySelector<HTMLElement>('[data-mechanics]')
     if (status) {
-      const nitro = nitroActive ? 'Nitro boost active' : mechanics.nitroReady ? 'Nitro charged · next word boosts' : `Nitro ${Math.min(mechanics.cleanStreak, NITRO_STREAK_LENGTH)}/${NITRO_STREAK_LENGTH} clean characters`
+      const nitro = nitroActive ? 'Nitro boost · Clean typing' : mechanics.nitroReady ? 'Nitro charged · next word boosts' : `Nitro ${Math.min(mechanics.cleanStreak, NITRO_STREAK_LENGTH)}/${NITRO_STREAK_LENGTH} clean characters`
       const drift = mechanics.driftWord
-        ? mechanics.driftComplete ? 'Drift word verified' : `Marked drift word · word ${mechanics.driftWord.index + 1}`
+        ? mechanics.driftComplete
+          ? (mechanics.driftClean ? 'Perfect drift · Word verified' : 'Drift word verified')
+          : `Marked drift word · word ${mechanics.driftWord.index + 1}`
         : ''
       const route = checkpoint?.mission.cue === 'junction' ? `${mechanics.routeChoice.toUpperCase()} route` : ''
       status.textContent = [nitro,drift,route].filter(Boolean).join(' \u00b7 ')
@@ -306,7 +333,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const addStats = (panel: HTMLElement, hud: HTMLElement) => {
     const stats = element('div', 'td-game__stats')
     for (const [key, label, value] of [
-      ['clock', settings.untimed ? 'Practice' : 'Active time', settings.untimed ? 'Practice' : timeLabel(activeMs())],
+      ['clock', settings.untimed ? 'Mode' : 'Active time', settings.untimed ? 'Practice' : timeLabel(activeMs())],
       ['speed', 'km/h', String(Math.round(55 + lastScore.wpm * 2))],
       ['accuracy', 'Accuracy', `${lastScore.accuracy}%`],
       ['rank', 'Position', `${ordinal(lastScore.rank)} / 5`],
@@ -342,6 +369,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const title = element('h2', '', checkpoint.mission.title)
       title.id = 'td-checkpoint-title'
       panel.append(title)
+      panel.append(element('p', 'nova-task', assignment(checkpoint.mission.id)))
       appendSourceAndOcr(panel, checkpoint)
     }
     panel.append(element('h3', '', 'Restore the source'))
@@ -385,6 +413,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
     addStats(panel,hud)
     addBotRows(track)
+    track.append(routeStrip(missionIndex))
     const actions = element('div', 'td-game__actions')
     if (paused) {
       const resume = button('Resume race')
@@ -433,30 +462,62 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       }
     })
   }
+  const panorama = (title: string, accent: string, label: string) => {
+    const stage = element('div', 'nova-stage')
+    const copy = element('div', 'nova-copy')
+    const heading = element('h2', 'nova-title', title + ' ')
+    heading.append(element('em', '', accent))
+    copy.append(element('div', 'td-game__eyebrow', label), heading)
+    stage.append(copy)
+    if (sceneHost) stage.append(sceneHost)
+    return {stage, heading, copy}
+  }
+  const dispatch = (text: string) => {
+    const radio = element('div', 'nova-radio')
+    const body = element('div')
+    const line = element('p', '', text)
+    line.setAttribute('role', 'status')
+    body.append(element('div', 'td-game__eyebrow', 'Iona  /  Nova Dispatch'), line)
+    radio.append(body)
+    return {radio, line}
+  }
   const renderBriefing = () => {
     view = 'briefing'
-    content.replaceChildren()
-    const card = element('section', 'td-game__panel td-game__center')
+    const card = element('section', 'nova-card')
     card.setAttribute('aria-labelledby', 'td-briefing-heading')
-    sceneHost = element('div','td-game__scene-wrap')
-    sceneHost.setAttribute('aria-label','Your cyan sports car and four labelled rivals on the city circuit')
-    sceneHost.setAttribute('role','img')
-    scene = createGameScene(sceneHost,profiles)
-    card.append(sceneHost)
-    const title = element('h2', '', 'Line up for the rally')
-    title.id = 'td-briefing-heading'
-    card.append(title)
-    card.append(element('p', '', `${deps.missions.length} checkpoint${deps.missions.length === 1 ? ' is' : 's are'} ready. Read each source image and its raw OCR output, then restore only text you can verify.`))
-    card.append(element('p', '', 'Drive the cyan car against four rivals. Type 10 clean characters to charge nitro. Finish marked words and routes for bonus points. Loading, pausing or hiding this tab stops the clock.'))
+    sceneHost = element('div', 'td-game__scene-wrap')
+    sceneHost.setAttribute('aria-label', 'Your cyan sports car and four rivals on the Nova city circuit')
+    sceneHost.setAttribute('role', 'img')
+    scene = createGameScene(sceneHost, profiles)
+    const {stage, heading, copy} = panorama('Restore', 'Nova', 'Operation')
+    heading.setAttribute('aria-label', 'Operation Restore Nova')
+    heading.id = 'td-briefing-heading'
+    copy.append(element('div', 'nova-call', 'Access Driver  /  Mission briefing'))
+    const {radio, line} = dispatch('')
     const actions = element('div', 'td-game__actions')
+    const skip = button('Skip intro', true)
     const start = button('Load first checkpoint')
     start.disabled = deps.missions.length === 0
-    start.addEventListener('click', () => { void loadCheckpoint(0) })
+    start.addEventListener('click', () => {
+      briefing?.finish()
+      briefing = undefined
+      if (!settings.muted) signal.play([370, 554])
+      void loadCheckpoint(0)
+    })
     const exit = button('Exit', true)
     exit.addEventListener('click', exitGame)
-    actions.append(start, exit)
-    card.append(actions)
-    content.append(card)
+    actions.append(skip, start, exit)
+    radio.append(actions)
+    const guide = element('details', 'nova-guide')
+    guide.append(element('summary', '', 'Briefing transcript and driving controls'))
+    for (const message of transmission) guide.append(element('p', '', message))
+    guide.append(element('p', '', 'Drive the cyan car against four rivals. Ten clean characters charge nitro. Complete the next word to boost. Verify the marked word without errors for a perfect drift. Routes affect bonus points only. Esc pauses while typing.'))
+    card.append(stage, radio, routeStrip(), guide)
+    content.replaceChildren(card)
+    scene?.render()
+    briefing = runBriefing(scene, reduced, line, skip, start, card)
+    const first = skip.hidden ? start : skip
+    first.focus({preventScroll: true})
   }
   const renderLoading = (message: string) => {
     view = 'loading'
@@ -483,16 +544,26 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     view = 'ready'
     content.replaceChildren()
     if (!checkpoint) return
-    const card = element('section', 'td-game__panel')
-    card.append(element('div', 'td-game__eyebrow', `Checkpoint ${missionIndex + 1} of ${deps.missions.length} · Source: ${checkpoint.scan.source.toUpperCase()}`))
+    const card = element('section', 'td-game__panel nova-ready')
+    card.append(routeStrip(missionIndex))
+    if (verified.has(missionIndex - 1)) {
+      const previous = deps.missions[missionIndex - 1]
+      card.append(element('div', 'nova-confirm', '✓ ' + confirmation(previous.id)))
+    }
+    const review = element('div', 'nova-review')
+    const task = element('div', 'nova-objective')
+    const scan = element('div', 'nova-scan')
+    task.append(element('div', 'td-game__eyebrow', `Checkpoint ${missionIndex + 1} of ${deps.missions.length} · ${checkpoint.mission.cue}`))
     const title = element('h2', '', checkpoint.mission.title)
     title.tabIndex = -1
-    card.append(title)
-    card.append(element('span', 'td-game__tag', checkpoint.mission.cue))
-    appendSourceAndOcr(card, checkpoint)
-    card.append(element('p', '', unknownScan
+    task.append(title)
+    if (!unknownScan) task.append(dispatch(assignment(checkpoint.mission.id)).radio)
+    task.append(element('p', '', unknownScan
       ? 'This Reality Scan has no known reference and cannot be scored. Continue without entering or revealing an answer.'
-      : 'The stored answer remains hidden. Inspect the source and restore what you can verify.'))
+      : 'Check the draft against the sign. Type what you see when the race starts.'))
+    appendSourceAndOcr(scan, checkpoint)
+    review.append(task, scan)
+    card.append(review)
     if (!unknownScan && checkpoint.mission.cue === 'junction') {
       const route = element('fieldset', 'td-game__route')
       route.append(element('legend', '', 'Choose a route · bonus only'))
@@ -521,7 +592,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     actions.append(exit)
     card.append(actions)
     content.append(card)
-    title.focus({preventScroll: true})
+    title.focus()
   }
   const renderPaused = () => {
     view = 'paused'
@@ -550,16 +621,20 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const renderResult = () => {
     view = 'result'
     content.replaceChildren()
-    const card = element('section', 'td-game__panel td-game__center')
+    const card = element('section', 'nova-card nova-result')
     card.setAttribute('aria-labelledby', 'td-result-heading')
-    const title = element('h2', '', 'Rally complete')
+    const complete = restored()
+    const {stage, heading: title, copy} = panorama(
+      complete ? 'Nova' : 'Rally', complete ? 'online' : 'complete',
+      complete ? 'Mission accomplished' : 'Mission report',
+    )
     title.id = 'td-result-heading'
     title.tabIndex = -1
-    card.append(title)
-    card.append(element('p', '', hasUnscoredScan
-      ? `Rally complete. An unknown Reality Scan was skipped without scoring. Source: ${deps.mode.toUpperCase()}.`
-      : `All ${deps.missions.length} checkpoints are verified. Source: ${deps.mode.toUpperCase()}.`))
-    if (restoredCheckpoints) card.append(element('div', 'td-game__restoration', `City restoration · ${restoredCheckpoints} checkpoint${restoredCheckpoints === 1 ? '' : 's'} verified`))
+    copy.append(element('div', 'nova-call', `${verified.size} / ${deps.missions.length} verified · ${deps.mode.toUpperCase()}`))
+    const {radio} = dispatch(complete
+      ? 'The train doors close. The night bus rounds the bend. Across the bridge, one last driver finds the way home. Thank you, Driver.'
+      : 'An unknown scan was skipped without scoring. Only verified checkpoints count toward restoration.')
+    card.append(stage, radio, routeStrip())
     const score = refreshScore()
     const stats = element('div', 'td-game__stats')
     for (const [value, label] of [
@@ -577,19 +652,20 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       stat.append(element('strong', '', value), element('span', '', label))
       stats.append(stat)
     }
-    if (sceneHost && scene && restoredCheckpoints) {
+    if (sceneHost && scene) {
       scene.setRouteChoice(null)
       scene.restoreCity(power(),false)
-      card.append(sceneHost)
     }
     card.append(stats)
+    card.append(element('strong', 'nova-signature', 'TypeDrift AI: Access Rally'))
+    card.append(element('div', 'nova-motto', 'Race. Restore. Make information accessible.'))
     const actions = element('div', 'td-game__actions')
     const exit = button('Return to platform')
     exit.addEventListener('click', exitGame)
     actions.append(exit)
     card.append(actions)
     content.append(card)
-    title.focus({preventScroll: true})
+    title.focus()
   }
   const finishRace = () => {
     if (view === 'result' || view === 'exited') return
@@ -727,7 +803,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (view !== 'racing' || !checkpoint || typing.typed !== target) return
     verifiedText.push(target)
     verifiedCharCount += target.length
-    restoredCheckpoints++
+    verified.add(missionIndex)
+    announce(confirmation(checkpoint.mission.id))
+    if (!settings.muted) signal.play(restored() ? [370, 494, 554, 740] : [554, 740])
 
     if (checkpoint.mission.cue === 'junction') mechanics = completeRouteChoice(mechanics)
     scene?.restoreCity(power(), !reduced())
@@ -824,10 +902,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     app.dataset.contrast = String(settings.highContrast)
     app.style.fontSize = `${settings.textScale}em`
     badge.textContent = `${deps.mode.toUpperCase()} · ${settings.untimed ? 'Practice' : 'Timed'}`
+    if (view === 'briefing' && reduced()) briefing?.finish()
+    app.dataset.reduced = String(settings.reducedMotion)
+    updateSound()
     if (view === 'racing' || view === 'paused') updateRaceHud()
   }
 
   app.style.fontSize = `${settings.textScale}em`
+  app.dataset.reduced = String(settings.reducedMotion)
   renderBriefing()
   return {
     destroy() {

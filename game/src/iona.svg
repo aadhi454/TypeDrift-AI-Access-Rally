@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="shell" x2=".8" y2="1"><stop stop-color="#ddffff"/><stop offset=".5" stop-color="#4cbacb"/><stop offset="1" stop-color="#164165"/></linearGradient>
+    <linearGradient id="glass" x2=".15" y2="1"><stop stop-color="#ffbd91"/><stop offset=".48" stop-color="#ff538a"/><stop offset="1" stop-color="#742693"/></linearGradient>
+  </defs>
+  <path fill="#081329" d="M0 0h100v100H0z"/>
+  <circle cx="50" cy="50" r="44" fill="#14294a" stroke="#307594"/>
+  <path stroke="#3894b8" fill="none" d="M0 38h100M0 48h100M0 58h100M0 68h100M0 78h100" opacity=".38"/>
+  <path fill="#101a39" stroke="#63e3e7" stroke-width="2" d="M2 100l5-12 27-13h32l27 13 5 12M31 81V60h37v21L51 93z"/>
+  <path fill="url(#shell)" d="M20 53V34Q22 8 50 7t30 27v18L68 74 53 81H43L29 72z"/>
+  <path fill="#0b1832" d="M21 38l9-9 39-3 10 8-3 24-12 9-8 8H44l-9-8-11-8z"/>
+  <path fill="url(#glass)" stroke="#ffbecb" d="M26 38l7-5 35-3 7 6-5 15-10 6-10-4-12 4-9-5z"/>
+  <path fill="#fff" opacity=".53" d="M34 35l18-2-17 12-5-1zM56 33h5L42 46z"/>
+  <path fill="#0e3757" d="M34 17l28-4-9 8-24 5zM38 64l12-5 11 5-6 8H44z"/>
+  <path stroke="#74fcff" stroke-width="3" fill="none" d="M15 39v22h7M85 37v20l-9 13H58M14 91l15-8m42 0 15 8"/>
+  <path stroke="#ff5998" stroke-width="5" d="M58 70h8"/>
+</svg>
